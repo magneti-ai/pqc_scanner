@@ -1,0 +1,19 @@
+[project]
+name = "pqc-scanner"
+version = "0.1.0"
+description = "Scans a codebase for cryptography that will not survive a quantum computer."
+requires-python = ">=3.10"
+dependencies = [
+    "rich>=13.7.0",
+    "click>=8.1.0",
+]
+
+[project.scripts]
+pqc-scan = "pqc_scanner.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["pqc_scanner*"]

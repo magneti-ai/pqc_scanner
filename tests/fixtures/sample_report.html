@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PQC Readiness Report - example/demo-repo</title>
+<style>
+
+:root {
+  --bg: #F6F5F1;
+  --bg-raised: #FFFFFF;
+  --border: #DEDBD3;
+  --fg: #1B1D22;
+  --fg-muted: #5B5E66;
+  --accent: #3454D1;
+  --accent-ink: #FFFFFF;
+  --code-bg: #ECEAE4;
+  --good: #2E7D46;
+  --warn: #B45309;
+  --bad: #C23B22;
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121318;
+    --bg-raised: #1B1D24;
+    --border: #2D2F38;
+    --fg: #ECEDF0;
+    --fg-muted: #A0A3AD;
+    --accent: #7C93FF;
+    --accent-ink: #11131A;
+    --code-bg: #1E2028;
+    --good: #4ADE80;
+    --warn: #FBBF24;
+    --bad: #FF6B6B;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121318;
+  --bg-raised: #1B1D24;
+  --border: #2D2F38;
+  --fg: #ECEDF0;
+  --fg-muted: #A0A3AD;
+  --accent: #7C93FF;
+  --accent-ink: #11131A;
+  --code-bg: #1E2028;
+  --good: #4ADE80;
+  --warn: #FBBF24;
+  --bad: #FF6B6B;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.6;
+  padding: 56px 16px 80px;
+}
+.page { max-width: 760px; margin: 0 auto; }
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin: 0 0 14px;
+  text-align: center;
+}
+
+.hero { text-align: center; padding: 8px 0 28px; }
+.hero-score {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(64px, 14vw, 116px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.hero-grade {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  letter-spacing: 0.06em;
+  margin-top: 8px;
+  font-weight: 500;
+}
+.hero-score.good, .hero-grade.good { color: var(--good); }
+.hero-score.warn, .hero-grade.warn { color: var(--warn); }
+.hero-score.risk, .hero-grade.risk { color: var(--bad); }
+.hero-score.muted, .hero-grade.muted { color: var(--fg-muted); }
+
+.verdict {
+  font-size: 19px;
+  color: var(--fg-muted);
+  line-height: 1.55;
+  max-width: 600px;
+  margin: 0 auto 44px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 0 0 48px;
+}
+.stat {
+  background: var(--bg-raised);
+  padding: 20px 14px;
+  text-align: center;
+}
+.stat-value {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 1;
+}
+.stat-value.risk { color: var(--bad); }
+.stat-value.good { color: var(--good); }
+.stat-value.neutral { color: var(--fg); }
+.stat-value.muted { color: var(--fg-muted); }
+.stat-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  margin-top: 8px;
+  line-height: 1.4;
+}
+
+h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 24px;
+  letter-spacing: -0.005em;
+  margin: 48px 0 18px;
+}
+
+.findings-group { margin: 0 0 36px; }
+.group-header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.group-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 17px;
+}
+.group-count {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+
+.chip {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-left: 4px;
+}
+.chip.risk { background: var(--bad); color: var(--accent-ink); }
+.chip.good { background: var(--good); color: var(--accent-ink); }
+.chip.neutral { background: var(--border); color: var(--fg-muted); }
+.chip.muted { background: var(--border); color: var(--fg-muted); }
+
+.finding-row {
+  display: grid;
+  grid-template-columns: 2fr 0.8fr 1.1fr 2.3fr;
+  gap: 18px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid transparent;
+  font-size: 14px;
+  align-items: start;
+}
+.finding-row:last-child { border-bottom: none; }
+.finding-row.risk {
+  border-left-color: var(--bad);
+  background: var(--bg-raised);
+}
+.finding-row.good { border-left-color: var(--good); }
+
+.f-file {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  word-break: break-all;
+  color: var(--fg);
+}
+.f-file .line { color: var(--fg-muted); }
+.f-lang { color: var(--fg-muted); font-size: 13px; }
+.f-algo {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+}
+.f-note { color: var(--fg-muted); font-size: 13.5px; line-height: 1.45; }
+.f-snippet {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--code-bg);
+  padding: 4px 8px;
+  border-radius: 5px;
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+
+.closing {
+  margin-top: 56px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+.closing p { margin: 0 0 14px; color: var(--fg-muted); font-size: 15.5px; max-width: 660px; }
+.closing strong { color: var(--fg); font-weight: 600; }
+
+.footnote-line {
+  margin-top: 40px;
+  padding-top: 20px;
+  font-size: 13px;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  text-align: center;
+}
+
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">example/demo-repo</p>
+
+  <div class="hero">
+    <div class="hero-score risk">40.0</div>
+    <div class="hero-grade risk">GRADE D</div>
+  </div>
+  <p class="verdict">Most of the cryptography in this repo will not survive a quantum computer. The handful of post-quantum algorithms in use are outnumbered by the classical ones a capable enough attacker breaks for free.</p>
+
+  <div class="stat-row">
+    <div class="stat">
+      <div class="stat-value risk">3</div>
+      <div class="stat-label">Classical, not PQ-safe</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value good">2</div>
+      <div class="stat-label">PQC-ready</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value neutral">2</div>
+      <div class="stat-label">Symmetric, OK</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value muted">2</div>
+      <div class="stat-label">Hash, informational</div>
+    </div>
+  </div>
+
+  <h2>Findings</h2>
+  <div class="findings-group">
+    <div class="group-header">
+      <span class="group-title">Classical, not PQ-safe</span> <span class="chip risk">at risk</span>
+      <span class="group-count">3 findings</span>
+    </div>
+    <div class="finding-row risk">
+      <div class="f-file">services/billing/certs/renew.js<span class="line">:27</span></div>
+      <div class="f-lang">javascript</div>
+      <div class="f-algo">RSA-2048</div>
+      <div class="f-note">RSA key generation for TLS certificate renewal; not quantum-safe.<span class="f-snippet">const key = crypto.generateKeyPairSync(&#x27;rsa&#x27;, { modulusLength: 2048 })</span></div>
+    </div>
+    <div class="finding-row risk">
+      <div class="f-file">src/auth/session.py<span class="line">:42</span></div>
+      <div class="f-lang">python</div>
+      <div class="f-algo">RSA-2048</div>
+      <div class="f-note">RSA signatures are broken by Shor&#x27;s algorithm on a sufficiently capable quantum computer.<span class="f-snippet">signature = rsa.sign(payload, private_key, padding.PKCS1v15(), hashes.SHA256())</span></div>
+    </div>
+    <div class="finding-row risk">
+      <div class="f-file">src/transport/handshake.go<span class="line">:118</span></div>
+      <div class="f-lang">go</div>
+      <div class="f-algo">ECDH P-256</div>
+      <div class="f-note">Elliptic-curve Diffie-Hellman key exchange, vulnerable to Shor&#x27;s algorithm.<span class="f-snippet">curve := elliptic.P256(); x, y := curve.ScalarBaseMult(priv)</span></div>
+    </div>
+  </div>
+
+  <div class="findings-group">
+    <div class="group-header">
+      <span class="group-title">PQC-ready</span>
+      <span class="group-count">2 findings</span>
+    </div>
+    <div class="finding-row good">
+      <div class="f-file">src/kex/pqc_handshake.rs<span class="line">:9</span></div>
+      <div class="f-lang">rust</div>
+      <div class="f-algo">ML-KEM-768</div>
+      <div class="f-note">NIST-standardized post-quantum key encapsulation mechanism.<span class="f-snippet">let (ct, ss) = ml_kem_768::encapsulate(&amp;public_key);</span></div>
+    </div>
+    <div class="finding-row good">
+      <div class="f-file">src/kex/pqc_handshake.rs<span class="line">:34</span></div>
+      <div class="f-lang">rust</div>
+      <div class="f-algo">ML-DSA-65</div>
+      <div class="f-note">NIST-standardized post-quantum signature scheme.<span class="f-snippet">let sig = ml_dsa_65::sign(&amp;message, &amp;signing_key);</span></div>
+    </div>
+  </div>
+
+  <div class="findings-group">
+    <div class="group-header">
+      <span class="group-title">Symmetric, OK</span>
+      <span class="group-count">2 findings</span>
+    </div>
+    <div class="finding-row neutral">
+      <div class="f-file">pkg/crypto/encrypt.go<span class="line">:15</span></div>
+      <div class="f-lang">go</div>
+      <div class="f-algo">AES-128</div>
+      <div class="f-note">AES-128 is symmetric and not broken by Shor&#x27;s algorithm, though Grover&#x27;s algorithm halves its effective key size.<span class="f-snippet">block, _ := aes.NewCipher(key)</span></div>
+    </div>
+    <div class="finding-row neutral">
+      <div class="f-file">src/storage/vault.py<span class="line">:61</span></div>
+      <div class="f-lang">python</div>
+      <div class="f-algo">AES-256-GCM</div>
+      <div class="f-note">Symmetric cipher with a 256-bit key; considered quantum-resistant at this key size.<span class="f-snippet">cipher = AES.new(key, AES.MODE_GCM, nonce=nonce)</span></div>
+    </div>
+  </div>
+
+  <div class="findings-group">
+    <div class="group-header">
+      <span class="group-title">Hash, informational</span>
+      <span class="group-count">2 findings</span>
+    </div>
+    <div class="finding-row muted">
+      <div class="f-file">scripts/legacy/checksum.sh<span class="line">:4</span></div>
+      <div class="f-lang">shell</div>
+      <div class="f-algo">MD5</div>
+      <div class="f-note">MD5 is cryptographically broken for collision resistance, flagged for awareness even though it predates the PQC discussion.<span class="f-snippet">md5sum &quot;$FILE&quot; &gt; &quot;$FILE.md5&quot;</span></div>
+    </div>
+    <div class="finding-row muted">
+      <div class="f-file">src/utils/hashing.py<span class="line">:8</span></div>
+      <div class="f-lang">python</div>
+      <div class="f-algo">SHA-256</div>
+      <div class="f-note">Hashing is informational here; SHA-256 is not a key-exchange or signature primitive.<span class="f-snippet">digest = hashlib.sha256(data).hexdigest()</span></div>
+    </div>
+  </div>
+
+
+  <div class="closing">
+    <h2>Why this matters now</h2>
+    <p>Post-quantum cryptography swaps the hard math underneath RSA and elliptic curves - problems a quantum computer collapses in minutes - for lattice-based problems nobody has a quantum shortcut for. <strong>That's the whole migration: not better keys, different math.</strong></p>
+    <p>The urgency isn't about when a quantum computer capable of breaking today's keys gets built. It's that encrypted traffic is being recorded right now, by anyone with the disk space, against the day one exists. That's <strong>harvest now, decrypt later</strong>: ciphertext captured today sits quietly until the key it depends on becomes breakable, and then it's all plaintext at once, retroactively.</p>
+    <p>Anything that needs to stay confidential for years - not days - is already exposed to that bet. The fix isn't urgency theater about a date no one can credibly name. It's shipping algorithms that don't rely on math a quantum computer breaks at all.</p>
+  </div>
+
+  <p class="footnote-line">Generated by pqc-scanner - scan results reflect static pattern matching, not a cryptographic audit.</p>
+</div>
+</body>
+</html>

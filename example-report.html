@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PQC Readiness Report - tests/fixtures</title>
+<style>
+
+:root {
+  --bg: #F6F5F1;
+  --bg-raised: #FFFFFF;
+  --border: #DEDBD3;
+  --fg: #1B1D22;
+  --fg-muted: #5B5E66;
+  --accent: #3454D1;
+  --accent-ink: #FFFFFF;
+  --code-bg: #ECEAE4;
+  --good: #2E7D46;
+  --warn: #B45309;
+  --bad: #C23B22;
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121318;
+    --bg-raised: #1B1D24;
+    --border: #2D2F38;
+    --fg: #ECEDF0;
+    --fg-muted: #A0A3AD;
+    --accent: #7C93FF;
+    --accent-ink: #11131A;
+    --code-bg: #1E2028;
+    --good: #4ADE80;
+    --warn: #FBBF24;
+    --bad: #FF6B6B;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121318;
+  --bg-raised: #1B1D24;
+  --border: #2D2F38;
+  --fg: #ECEDF0;
+  --fg-muted: #A0A3AD;
+  --accent: #7C93FF;
+  --accent-ink: #11131A;
+  --code-bg: #1E2028;
+  --good: #4ADE80;
+  --warn: #FBBF24;
+  --bad: #FF6B6B;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.6;
+  padding: 56px 16px 80px;
+}
+.page { max-width: 760px; margin: 0 auto; }
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin: 0 0 14px;
+  text-align: center;
+}
+
+.hero { text-align: center; padding: 8px 0 28px; }
+.hero-score {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(64px, 14vw, 116px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.hero-grade {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  letter-spacing: 0.06em;
+  margin-top: 8px;
+  font-weight: 500;
+}
+.hero-score.good, .hero-grade.good { color: var(--good); }
+.hero-score.warn, .hero-grade.warn { color: var(--warn); }
+.hero-score.risk, .hero-grade.risk { color: var(--bad); }
+.hero-score.muted, .hero-grade.muted { color: var(--fg-muted); }
+
+.verdict {
+  font-size: 19px;
+  color: var(--fg-muted);
+  line-height: 1.55;
+  max-width: 600px;
+  margin: 0 auto 44px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 0 0 48px;
+}
+.stat {
+  background: var(--bg-raised);
+  padding: 20px 14px;
+  text-align: center;
+}
+.stat-value {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 1;
+}
+.stat-value.risk { color: var(--bad); }
+.stat-value.good { color: var(--good); }
+.stat-value.neutral { color: var(--fg); }
+.stat-value.muted { color: var(--fg-muted); }
+.stat-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  margin-top: 8px;
+  line-height: 1.4;
+}
+
+h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 24px;
+  letter-spacing: -0.005em;
+  margin: 48px 0 18px;
+}
+
+.findings-group { margin: 0 0 36px; }
+.group-header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.group-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 17px;
+}
+.group-count {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+
+.chip {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-left: 4px;
+}
+.chip.risk { background: var(--bad); color: var(--accent-ink); }
+.chip.good { background: var(--good); color: var(--accent-ink); }
+.chip.neutral { background: var(--border); color: var(--fg-muted); }
+.chip.muted { background: var(--border); color: var(--fg-muted); }
+
+.finding-row {
+  display: grid;
+  grid-template-columns: 2fr 0.8fr 1.1fr 2.3fr;
+  gap: 18px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid transparent;
+  font-size: 14px;
+  align-items: start;
+}
+.finding-row:last-child { border-bottom: none; }
+.finding-row.risk {
+  border-left-color: var(--bad);
+  background: var(--bg-raised);
+}
+.finding-row.good { border-left-color: var(--good); }
+
+.f-file {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  word-break: break-all;
+  color: var(--fg);
+}
+.f-file .line { color: var(--fg-muted); }
+.f-lang { color: var(--fg-muted); font-size: 13px; }
+.f-algo {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+}
+.f-note { color: var(--fg-muted); font-size: 13.5px; line-height: 1.45; }
+.f-snippet {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--code-bg);
+  padding: 4px 8px;
+  border-radius: 5px;
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+
+.closing {
+  margin-top: 56px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+.closing p { margin: 0 0 14px; color: var(--fg-muted); font-size: 15.5px; max-width: 660px; }
+.closing strong { color: var(--fg); font-weight: 600; }
+
+.footnote-line {
+  margin-top: 40px;
+  padding-top: 20px;
+  font-size: 13px;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  text-align: center;
+}
+
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">tests/fixtures</p>
+
+  <div class="hero">
+    <div class="hero-score warn">53.8</div>
+    <div class="hero-grade warn">GRADE C</div>
+  </div>
+  <p class="verdict">This repo is roughly split down the middle: about half the cryptography here will survive a quantum computer, and half won&#x27;t. That&#x27;s not a passing grade, it&#x27;s a coin flip.</p>
+
+  <div class="stat-row">
+    <div class="stat">
+      <div class="stat-value risk">6</div>
+      <div class="stat-label">Classical, not PQ-safe</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value good">7</div>
+      <div class="stat-label">PQC-ready</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value neutral">9</div>
+      <div class="stat-label">Symmetric, OK</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value muted">10</div>
+      <div class="stat-label">Hash, informational</div>
+    </div>
+  </div>
+
+  <h2>Findings</h2>
+  <div class="findings-group">
+    <div class="group-header">
+      <span class="group-title">Classical, not PQ-safe</span> <span class="chip risk">at risk</span>
+      <span class="group-count">6 findings</span>
+    </div>
+    <div class="finding-row risk">
+      <div class="f-file">go/mixed_crypto.go<span class="line">:5</span></div>
+      <div class="f-lang">go</div>
+      <div class="f-algo">RSA</div>
+      <div class="f-note">RSA relies on integer factorization being hard, but a sufficiently large quantum computer running Shor&#x27;s algorithm factors these keys efficiently, so anything encrypted or signed with RSA today is exposed the moment that hardware exists.<span class="f-snippet">&quot;crypto/rsa&quot;</span></div>
+    </div>
+    <div class="finding-row risk">
+      <div class="f-file">go/mixed_crypto.go<span class="line">:14</span></div>
+      <div class="f-lang">go</div>
+      <div class="f-algo">RSA</div>
+      <div class="f-note">RSA relies on integer factorization being hard, but a sufficiently large quantum computer running Shor&#x27;s algorithm factors these keys efficiently, so anything encrypted or signed with RSA today is exposed the moment that hardware exists.<span class="f-snippet">return rsa.GenerateKey(randSource, 2048)</span></div>
+    </div>
+    <div class="finding-row risk">
+      <div class="f-file">java/MixedCrypto.java<span class="line">:12</span></div>
+      <div class="f-lang">java</div>
+      <div class="f-algo">RSA</div>
+      <div class="f-note">RSA key generation depends on factoring being hard, but a quantum computer running Shor&#x27;s algorithm factors RSA keys efficiently, so any RSA keys generated here become breakable once that hardware exists.<span class="f-snippet">KeyPairGenerator kpg = KeyPairGenerator.getInstance(&quot;RSA&quot;);</span></div>
+    </div>
+    <div class="finding-row risk">
+      <div class="f-file">js/mixed_crypto.js<span class="line">:12</span></div>
+      <div class="f-lang">js</div>
+      <div class="f-algo">RSA (node:crypto)</div>
+      <div class="f-note">RSA key generation here relies on the difficulty of factoring large numbers, a problem a sufficiently capable quantum computer running Shor&#x27;s algorithm solves efficiently, so this key would no longer protect anything once that capability exists.<span class="f-snippet">return crypto.generateKeyPairSync(&quot;rsa&quot;, {</span></div>
+    </div>
+    <div class="finding-row risk">
+      <div class="f-file">python/mixed_crypto.py<span class="line">:15</span></div>
+      <div class="f-lang">python</div>
+      <div class="f-algo">RSA (cryptography)</div>
+      <div class="f-note">RSA key generation here relies on the difficulty of factoring large numbers, a problem a sufficiently capable quantum computer running Shor&#x27;s algorithm solves efficiently, so this key would no longer protect anything once that capability exists.<span class="f-snippet">private_key = rsa.generate_private_key(</span></div>
+    </div>
+    <div class="finding-row risk">
+      <div class="f-file">rust/mixed_crypto.rs<span class="line">:5</span></div>
+      <div class="f-lang">rust</div>
+      <div class="f-algo">RSA (rsa crate)</div>
+      <div class="f-note">The rsa crate implements RSA, whose security depends on factoring being hard, but a quantum computer running Shor&#x27;s algorithm factors these keys efficiently, breaking confidentiality and signatures alike.<span class="f-snippet">use rsa::{RsaPrivateKey, RsaPublicKey};</span></div>
+    </div>
+  </div>
+
+  <div class="findings-group">
+    <div class="group-header">
+      <span class="group-title">PQC-ready</span>
+      <span class="group-count">7 findings</span>
+    </div>
+    <div class="finding-row good">
+      <div class="f-file">go/mixed_crypto.go<span class="line">:8</span></div>
+      <div class="f-lang">go</div>
+      <div class="f-algo">Kyber (CIRCL)</div>
+      <div class="f-note">Kyber is a lattice-based key encapsulation mechanism selected by NIST for post-quantum standardization, and lattice problems like this have no known efficient quantum attack, so using it here is a genuinely future-proof choice.<span class="f-snippet">&quot;github.com/cloudflare/circl/kem/kyber/kyber768&quot;</span></div>
+    </div>
+    <div class="finding-row good">
+      <div class="f-file">java/MixedCrypto.java<span class="line">:6</span></div>
+      <div class="f-lang">java</div>
+      <div class="f-algo">Bouncy Castle PQC provider</div>
+      <div class="f-note">Bouncy Castle&#x27;s PQC package implements NIST-standardized post-quantum algorithms like Kyber, Dilithium, Falcon, and SPHINCS+, so code importing from it is already using cryptography designed to resist quantum attacks.<span class="f-snippet">import org.bouncycastle.pqc.jcajce.provider.BouncyCastlePQCProvider;</span></div>
+    </div>
+    <div class="finding-row good">
+      <div class="f-file">java/MixedCrypto.java<span class="line">:19</span></div>
+      <div class="f-lang">java</div>
+      <div class="f-algo">Kyber/Dilithium/Falcon/SPHINCS+ (BCPQC)</div>
+      <div class="f-note">Requesting Kyber, Dilithium, Falcon, or SPHINCS+ from the BCPQC provider generates a post-quantum keypair whose security does not rely on problems that Shor&#x27;s algorithm can solve, making this a future-proof choice.<span class="f-snippet">KeyPairGenerator kpg = KeyPairGenerator.getInstance(&quot;Dilithium&quot;, &quot;BCPQC&quot;);</span></div>
+    </div>
+    <div class="finding-row good">
+      <div class="f-file">js/mixed_crypto.js<span class="line">:8</span></div>
+      <div class="f-lang">js</div>
+      <div class="f-algo">Kyber (crystals-kyber)</div>
+      <div class="f-note">This code uses the crystals-kyber package, an implementation of the post-quantum Kyber key encapsulation mechanism, so it is already using cryptography expected to resist attacks from a quantum computer.<span class="f-snippet">const kyber = require(&quot;crystals-kyber&quot;);</span></div>
+    </div>
+    <div class="finding-row good">
+      <div class="f-file">python/mixed_crypto.py<span class="line">:8</span></div>
+      <div class="f-lang">python</div>
+      <div class="f-algo">liboqs-python usage</div>
+      <div class="f-note">This code imports oqs (liboqs-python), a library of post-quantum algorithms, putting it ahead of the curve on quantum-resistant cryptography.<span class="f-snippet">import oqs</span></div>
+    </div>
+    <div class="finding-row good">
+      <div class="f-file">python/mixed_crypto.py<span class="line">:31</span></div>
+      <div class="f-lang">python</div>
+      <div class="f-algo">Kyber/ML-KEM (liboqs)</div>
+      <div class="f-note">This calls liboqs to perform a post-quantum key encapsulation (such as Kyber/ML-KEM), which is designed to stay secure even against an attacker with a quantum computer.<span class="f-snippet">kem = oqs.KeyEncapsulation(&quot;Kyber768&quot;)</span></div>
+    </div>
+    <div class="finding-row good">
+      <div class="f-file">rust/mixed_crypto.rs<span class="line">:4</span></div>
+      <div class="f-lang">rust</div>
+      <div class="f-algo">Kyber (pqcrypto-kyber)</div>
+      <div class="f-note">pqcrypto-kyber implements the NIST-standardized Kyber lattice-based key encapsulation scheme, which has no known efficient quantum attack, making it a genuinely future-proof choice.<span class="f-snippet">use pqcrypto_kyber::kyber768;</span></div>
+    </div>
+  </div>
+
+  <div class="findings-group">
+    <div class="group-header">
+      <span class="group-title">Symmetric, OK</span>
+      <span class="group-count">9 findings</span>
+    </div>
+    <div class="finding-row neutral">
+      <div class="f-file">go/mixed_crypto.go<span class="line">:4</span></div>
+      <div class="f-lang">go</div>
+      <div class="f-algo">AES</div>
+      <div class="f-note">AES is a symmetric cipher, and symmetric ciphers only lose about half their effective key strength to quantum attacks (via Grover&#x27;s algorithm), so AES-256 in particular remains comfortably secure in a post-quantum world.<span class="f-snippet">&quot;crypto/aes&quot;</span></div>
+    </div>
+    <div class="finding-row neutral">
+      <div class="f-file">go/mixed_crypto.go<span class="line">:24</span></div>
+      <div class="f-lang">go</div>
+      <div class="f-algo">AES</div>
+      <div class="f-note">AES is a symmetric cipher, and symmetric ciphers only lose about half their effective key strength to quantum attacks (via Grover&#x27;s algorithm), so AES-256 in particular remains comfortably secure in a post-quantum world.<span class="f-snippet">block, err := aes.NewCipher(key)</span></div>
+    </div>
+    <div class="finding-row neutral">
+      <div class="f-file">java/MixedCrypto.java<span class="line">:25</span></div>
+      <div class="f-lang">java</div>
+      <div class="f-algo">AES</div>
+      <div class="f-note">AES is symmetric encryption, and symmetric ciphers only lose roughly half their key strength to quantum attacks via Grover&#x27;s algorithm, so AES-256 usage here remains solidly secure post-quantum.<span class="f-snippet">return Cipher.getInstance(&quot;AES/GCM/NoPadding&quot;);</span></div>
+    </div>
+    <div class="finding-row neutral">
+      <div class="f-file">js/mixed_crypto.js<span class="line">:19</span></div>
+      <div class="f-lang">js</div>
+      <div class="f-algo">AES</div>
+      <div class="f-note">AES is a symmetric cipher, and while quantum computers weaken symmetric keys somewhat (via Grover&#x27;s algorithm), using a reasonably sized key still keeps AES practically secure, so no urgent change is needed here.<span class="f-snippet">const cipher = crypto.createCipheriv(&quot;aes-256-gcm&quot;, key, iv);</span></div>
+    </div>
+    <div class="finding-row neutral">
+      <div class="f-file">python/mixed_crypto.py<span class="line">:24</span></div>
+      <div class="f-lang">python</div>
+      <div class="f-algo">AES</div>
+      <div class="f-note">AES is a symmetric cipher, and while quantum computers weaken symmetric keys somewhat (via Grover&#x27;s algorithm), using a reasonably sized key still keeps AES practically secure, so no urgent change is needed here.<span class="f-snippet">cipher = AES.new(key, AES.MODE_GCM, nonce=nonce)</span></div>
+    </div>
+    <div class="finding-row neutral">
+      <div class="f-file">rust/mixed_crypto.rs<span class="line">:3</span></div>
+      <div class="f-lang">rust</div>
+      <div class="f-algo">AES-GCM/ChaCha20-Poly1305</div>
+      <div class="f-note">AES-GCM and ChaCha20-Poly1305 are symmetric authenticated ciphers, and symmetric cryptography only loses about half its key strength to quantum attacks via Grover&#x27;s algorithm, so these remain secure choices post-quantum.<span class="f-snippet">use aes_gcm::{Aes256Gcm, Key, Nonce};</span></div>
+    </div>
+    <div class="finding-row neutral">
+      <div class="f-file">rust/mixed_crypto.rs<span class="line">:23</span></div>
+      <div class="f-lang">rust</div>
+      <div class="f-algo">AES-GCM/ChaCha20-Poly1305</div>
+      <div class="f-note">AES-GCM and ChaCha20-Poly1305 are symmetric authenticated ciphers, and symmetric cryptography only loses about half its key strength to quantum attacks via Grover&#x27;s algorithm, so these remain secure choices post-quantum.<span class="f-snippet">use aes_gcm::aead::Aead;</span></div>
+    </div>
+    <div class="finding-row neutral">
+      <div class="f-file">rust/mixed_crypto.rs<span class="line">:24</span></div>
+      <div class="f-lang">rust</div>
+      <div class="f-algo">AES-GCM/ChaCha20-Poly1305</div>
+      <div class="f-note">AES-GCM and ChaCha20-Poly1305 are symmetric authenticated ciphers, and symmetric cryptography only loses about half its key strength to quantum attacks via Grover&#x27;s algorithm, so these remain secure choices post-quantum.<span class="f-snippet">use aes_gcm::KeyInit;</span></div>
+    </div>
+    <div class="finding-row neutral">
+      <div class="f-file">sample_report_preview.py<span class="line">:72</span></div>
+      <div class="f-lang">python</div>
+      <div class="f-algo">AES</div>
+      <div class="f-note">AES is a symmetric cipher, and while quantum computers weaken symmetric keys somewhat (via Grover&#x27;s algorithm), using a reasonably sized key still keeps AES practically secure, so no urgent change is needed here.<span class="f-snippet">snippet=&quot;cipher = AES.new(key, AES.MODE_GCM, nonce=nonce)&quot;,</span></div>
+    </div>
+  </div>
+
+  <div class="findings-group">
+    <div class="group-header">
+      <span class="group-title">Hash, informational</span>
+      <span class="group-count">10 findings</span>
+    </div>
+    <div class="finding-row muted">
+      <div class="f-file">go/mixed_crypto.go<span class="line">:6</span></div>
+      <div class="f-lang">go</div>
+      <div class="f-algo">SHA-2/SHA-3</div>
+      <div class="f-note">Cryptographic hash functions like SHA-256 and SHA-3 only suffer a modest quantum speedup (Grover&#x27;s algorithm), not a full break, so they are informational here rather than a quantum risk needing urgent replacement.<span class="f-snippet">&quot;crypto/sha256&quot;</span></div>
+    </div>
+    <div class="finding-row muted">
+      <div class="f-file">go/mixed_crypto.go<span class="line">:19</span></div>
+      <div class="f-lang">go</div>
+      <div class="f-algo">SHA-2/SHA-3</div>
+      <div class="f-note">Cryptographic hash functions like SHA-256 and SHA-3 only suffer a modest quantum speedup (Grover&#x27;s algorithm), not a full break, so they are informational here rather than a quantum risk needing urgent replacement.<span class="f-snippet">return sha256.Sum256(data)</span></div>
+    </div>
+    <div class="finding-row muted">
+      <div class="f-file">java/MixedCrypto.java<span class="line">:30</span></div>
+      <div class="f-lang">java</div>
+      <div class="f-algo">SHA-256/SHA3-256/SHA-512</div>
+      <div class="f-note">Hash functions such as SHA-256 and SHA-512 only face a modest quantum speedup from Grover&#x27;s algorithm rather than a full break, so this is flagged for awareness rather than as an urgent quantum risk.<span class="f-snippet">MessageDigest digest = MessageDigest.getInstance(&quot;SHA-256&quot;);</span></div>
+    </div>
+    <div class="finding-row muted">
+      <div class="f-file">js/mixed_crypto.js<span class="line">:33</span></div>
+      <div class="f-lang">js</div>
+      <div class="f-algo">SHA-256</div>
+      <div class="f-note">SHA-256 is a hash function, not a key-exchange or signature scheme, and Shor&#x27;s algorithm does not apply to it, so it stays informational here rather than a quantum risk.<span class="f-snippet">return crypto.createHash(&quot;sha256&quot;).update(data).digest(&quot;hex&quot;);</span></div>
+    </div>
+    <div class="finding-row muted">
+      <div class="f-file">python/mixed_crypto.py<span class="line">:38</span></div>
+      <div class="f-lang">python</div>
+      <div class="f-algo">SHA-256</div>
+      <div class="f-note">SHA-256 is a hash function, not a key-exchange or signature scheme, and Shor&#x27;s algorithm does not apply to it, so it stays informational here rather than a quantum risk.<span class="f-snippet">return hashlib.sha256(data).hexdigest()</span></div>
+    </div>
+    <div class="finding-row muted">
+      <div class="f-file">rust/mixed_crypto.rs<span class="line">:6</span></div>
+      <div class="f-lang">rust</div>
+      <div class="f-algo">SHA-2/SHA-3 (sha2/sha3 crates)</div>
+      <div class="f-note">Hash functions like SHA-256 and SHA-3 only face a modest quantum speedup via Grover&#x27;s algorithm rather than a full break, so this is informational rather than an urgent quantum-safety concern.<span class="f-snippet">use sha2::{Digest, Sha256};</span></div>
+    </div>
+    <div class="finding-row muted">
+      <div class="f-file">rust/mixed_crypto.rs<span class="line">:6</span></div>
+      <div class="f-lang">rust</div>
+      <div class="f-algo">SHA-2/SHA-3 (sha2/sha3 crates)</div>
+      <div class="f-note">Hash functions like SHA-256 and SHA-3 only face a modest quantum speedup via Grover&#x27;s algorithm rather than a full break, so this is informational rather than an urgent quantum-safety concern.<span class="f-snippet">use sha2::{Digest, Sha256};</span></div>
+    </div>
+    <div class="finding-row muted">
+      <div class="f-file">rust/mixed_crypto.rs<span class="line">:16</span></div>
+      <div class="f-lang">rust</div>
+      <div class="f-algo">SHA-2/SHA-3 (sha2/sha3 crates)</div>
+      <div class="f-note">Hash functions like SHA-256 and SHA-3 only face a modest quantum speedup via Grover&#x27;s algorithm rather than a full break, so this is informational rather than an urgent quantum-safety concern.<span class="f-snippet">let mut hasher = Sha256::new();</span></div>
+    </div>
+    <div class="finding-row muted">
+      <div class="f-file">sample_report_preview.py<span class="line">:22</span></div>
+      <div class="f-lang">python</div>
+      <div class="f-algo">SHA-256</div>
+      <div class="f-note">SHA-256 is a hash function, not a key-exchange or signature scheme, and Shor&#x27;s algorithm does not apply to it, so it stays informational here rather than a quantum risk.<span class="f-snippet">snippet=&quot;signature = rsa.sign(payload, private_key, padding.PKCS1v15(), hashes.SHA256())&quot;,</span></div>
+    </div>
+    <div class="finding-row muted">
+      <div class="f-file">sample_report_preview.py<span class="line">:92</span></div>
+      <div class="f-lang">python</div>
+      <div class="f-algo">SHA-256</div>
+      <div class="f-note">SHA-256 is a hash function, not a key-exchange or signature scheme, and Shor&#x27;s algorithm does not apply to it, so it stays informational here rather than a quantum risk.<span class="f-snippet">snippet=&quot;digest = hashlib.sha256(data).hexdigest()&quot;,</span></div>
+    </div>
+  </div>
+
+
+  <div class="closing">
+    <h2>Why this matters now</h2>
+    <p>Post-quantum cryptography swaps the hard math underneath RSA and elliptic curves - problems a quantum computer collapses in minutes - for lattice-based problems nobody has a quantum shortcut for. <strong>That's the whole migration: not better keys, different math.</strong></p>
+    <p>The urgency isn't about when a quantum computer capable of breaking today's keys gets built. It's that encrypted traffic is being recorded right now, by anyone with the disk space, against the day one exists. That's <strong>harvest now, decrypt later</strong>: ciphertext captured today sits quietly until the key it depends on becomes breakable, and then it's all plaintext at once, retroactively.</p>
+    <p>Anything that needs to stay confidential for years - not days - is already exposed to that bet. The fix isn't urgency theater about a date no one can credibly name. It's shipping algorithms that don't rely on math a quantum computer breaks at all.</p>
+  </div>
+
+  <p class="footnote-line">Generated by pqc-scanner - scan results reflect static pattern matching, not a cryptographic audit.</p>
+</div>
+</body>
+</html>

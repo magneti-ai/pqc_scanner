@@ -1,0 +1,165 @@
+from __future__ import annotations
+from ..models import Category, Rule
+from . import register
+
+RULES: list[Rule] = [
+    # --- CLASSICAL_NOT_PQ_SAFE: `cryptography` package ---
+    Rule(
+        id="py-cryptography-rsa",
+        language="python",
+        pattern=r"\brsa\.generate_private_key\s*\(",
+        algorithm="RSA (cryptography)",
+        category=Category.CLASSICAL_NOT_PQ_SAFE,
+        note="RSA key generation here relies on the difficulty of factoring large numbers, a problem a sufficiently capable quantum computer running Shor's algorithm solves efficiently, so this key would no longer protect anything once that capability exists.",
+    ),
+    Rule(
+        id="py-cryptography-dsa",
+        language="python",
+        pattern=r"\bdsa\.generate_private_key\s*\(",
+        algorithm="DSA (cryptography)",
+        category=Category.CLASSICAL_NOT_PQ_SAFE,
+        note="DSA signatures depend on the discrete logarithm problem, which Shor's algorithm also breaks on a quantum computer, meaning any signature made this way would become forgeable.",
+    ),
+    Rule(
+        id="py-cryptography-ec",
+        language="python",
+        pattern=r"\bec\.generate_private_key\s*\(",
+        algorithm="ECDSA/ECDH (cryptography)",
+        category=Category.CLASSICAL_NOT_PQ_SAFE,
+        note="Elliptic-curve keys are strong against classical attackers, but the underlying elliptic-curve discrete logarithm problem still falls to Shor's algorithm on a quantum computer, so this key offers no quantum-era protection.",
+    ),
+    Rule(
+        id="py-cryptography-dh",
+        language="python",
+        pattern=r"\bdh\.generate_parameters\s*\(",
+        algorithm="Diffie-Hellman (cryptography)",
+        category=Category.CLASSICAL_NOT_PQ_SAFE,
+        note="Plain Diffie-Hellman key exchange relies on the discrete logarithm problem, which a quantum computer running Shor's algorithm can solve, letting an attacker recover the shared secret.",
+    ),
+    Rule(
+        id="py-cryptography-ed25519",
+        language="python",
+        pattern=r"\bEd25519PrivateKey\.generate\s*\(",
+        algorithm="Ed25519 (cryptography)",
+        category=Category.CLASSICAL_NOT_PQ_SAFE,
+        note="Ed25519 is a well-regarded, fast signature scheme against today's classical attackers, but it is still built on elliptic-curve math that Shor's algorithm breaks on a quantum computer, so it needs a PQC replacement eventually too.",
+    ),
+    Rule(
+        id="py-cryptography-x25519",
+        language="python",
+        pattern=r"\bX25519PrivateKey\.generate\s*\(",
+        algorithm="X25519 (cryptography)",
+        category=Category.CLASSICAL_NOT_PQ_SAFE,
+        note="X25519 is a modern, widely trusted key-exchange curve against classical attacks, but like all elliptic-curve schemes it is solvable by Shor's algorithm on a quantum computer, so the shared secret it derives would not stay safe.",
+    ),
+    # --- CLASSICAL_NOT_PQ_SAFE: pycryptodome ---
+    Rule(
+        id="py-pycryptodome-rsa",
+        language="python",
+        pattern=r"\bRSA\.generate\s*\(",
+        algorithm="RSA (pycryptodome)",
+        category=Category.CLASSICAL_NOT_PQ_SAFE,
+        note="RSA key generation here relies on the difficulty of factoring large numbers, a problem a sufficiently capable quantum computer running Shor's algorithm solves efficiently, so this key would no longer protect anything once that capability exists.",
+    ),
+    Rule(
+        id="py-pycryptodome-dsa",
+        language="python",
+        pattern=r"\bDSA\.generate\s*\(",
+        algorithm="DSA (pycryptodome)",
+        category=Category.CLASSICAL_NOT_PQ_SAFE,
+        note="DSA signatures depend on the discrete logarithm problem, which Shor's algorithm also breaks on a quantum computer, meaning any signature made this way would become forgeable.",
+    ),
+    Rule(
+        id="py-pycryptodome-ecc",
+        language="python",
+        pattern=r"\bECC\.generate\s*\(",
+        algorithm="ECC (pycryptodome)",
+        category=Category.CLASSICAL_NOT_PQ_SAFE,
+        note="Elliptic-curve keys are strong against classical attackers, but the underlying elliptic-curve discrete logarithm problem still falls to Shor's algorithm on a quantum computer, so this key offers no quantum-era protection.",
+    ),
+    Rule(
+        id="py-pycryptodome-dh",
+        language="python",
+        pattern=r"\bDH\.generate\s*\(|\bkey_agreement\s*\(",
+        algorithm="Diffie-Hellman (pycryptodome)",
+        category=Category.CLASSICAL_NOT_PQ_SAFE,
+        note="Plain Diffie-Hellman key exchange relies on the discrete logarithm problem, which a quantum computer running Shor's algorithm can solve, letting an attacker recover the shared secret.",
+    ),
+    # --- PQC_READY ---
+    Rule(
+        id="py-pqcrypto-import",
+        language="python",
+        pattern=r"\bfrom\s+pqcrypto(?:\.\w+)*\s+import\b|\bimport\s+pqcrypto\b",
+        algorithm="pqcrypto library usage",
+        category=Category.PQC_READY,
+        note="This code imports the pqcrypto library, which implements post-quantum algorithms, so it is already using cryptography expected to resist attacks from a quantum computer.",
+    ),
+    Rule(
+        id="py-oqs-keyencapsulation",
+        language="python",
+        pattern=r"\boqs\.KeyEncapsulation\s*\(",
+        algorithm="Kyber/ML-KEM (liboqs)",
+        category=Category.PQC_READY,
+        note="This calls liboqs to perform a post-quantum key encapsulation (such as Kyber/ML-KEM), which is designed to stay secure even against an attacker with a quantum computer.",
+    ),
+    Rule(
+        id="py-oqs-signature",
+        language="python",
+        pattern=r"\boqs\.Signature\s*\(",
+        algorithm="Dilithium/Falcon/SPHINCS+ (liboqs)",
+        category=Category.PQC_READY,
+        note="This calls liboqs to create a post-quantum digital signature (such as Dilithium/ML-DSA, Falcon, or SPHINCS+), which remains secure even if large-scale quantum computers arrive.",
+    ),
+    Rule(
+        id="py-oqs-import",
+        language="python",
+        pattern=r"\bimport\s+oqs\b|\bfrom\s+oqs\s+import\b",
+        algorithm="liboqs-python usage",
+        category=Category.PQC_READY,
+        note="This code imports oqs (liboqs-python), a library of post-quantum algorithms, putting it ahead of the curve on quantum-resistant cryptography.",
+    ),
+    # --- SYMMETRIC_OK ---
+    Rule(
+        id="py-aes-usage",
+        language="python",
+        pattern=r"\bAES\.new\s*\(|\bAESGCM\s*\(|\bAESCCM\s*\(|\bAESSIV\s*\(|\balgorithms\.AES\s*\(",
+        algorithm="AES",
+        category=Category.SYMMETRIC_OK,
+        note="AES is a symmetric cipher, and while quantum computers weaken symmetric keys somewhat (via Grover's algorithm), using a reasonably sized key still keeps AES practically secure, so no urgent change is needed here.",
+    ),
+    Rule(
+        id="py-chacha20-usage",
+        language="python",
+        pattern=r"\bChaCha20\s*\(|\bChaCha20Poly1305\s*\(",
+        algorithm="ChaCha20",
+        category=Category.SYMMETRIC_OK,
+        note="ChaCha20 is a symmetric stream cipher that, like AES, only loses a manageable amount of effective strength against quantum attacks, so it remains a safe choice in practice.",
+    ),
+    # --- HASH_INFO ---
+    Rule(
+        id="py-hash-sha256",
+        language="python",
+        pattern=r"\bhashlib\.sha256\s*\(|\bhashes\.SHA256\s*\(",
+        algorithm="SHA-256",
+        category=Category.HASH_INFO,
+        note="SHA-256 is a hash function, not a key-exchange or signature scheme, and Shor's algorithm does not apply to it, so it stays informational here rather than a quantum risk.",
+    ),
+    Rule(
+        id="py-hash-sha3",
+        language="python",
+        pattern=r"\bhashlib\.sha3_256\s*\(|\bhashlib\.sha3_512\s*\(|\bhashes\.SHA3_256\s*\(|\bhashes\.SHA3_512\s*\(",
+        algorithm="SHA-3",
+        category=Category.HASH_INFO,
+        note="SHA-3 is a hash function, not a key-exchange or signature scheme, and Shor's algorithm does not apply to it, so it stays informational here rather than a quantum risk.",
+    ),
+    Rule(
+        id="py-hash-sha512",
+        language="python",
+        pattern=r"\bhashlib\.sha512\s*\(|\bhashes\.SHA512\s*\(",
+        algorithm="SHA-512",
+        category=Category.HASH_INFO,
+        note="SHA-512 is a hash function, not a key-exchange or signature scheme, and Shor's algorithm does not apply to it, so it stays informational here rather than a quantum risk.",
+    ),
+]
+
+register(RULES)
