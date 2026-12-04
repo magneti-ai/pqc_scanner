@@ -44,11 +44,18 @@ IGNORED_DIRS = {
 
 def _iter_source_files(root: Path):
     """Yield (path, language) for every supported source file under root,
-    skipping any directory named in IGNORED_DIRS."""
+    skipping any directory named in IGNORED_DIRS.
+
+    IGNORED_DIRS is checked against path components *relative to root*,
+    not the full path - otherwise scanning e.g. `/home/ci/build/myrepo` or
+    `~/code/build-tool` would match "build" in an ancestor directory above
+    root and silently skip every file in the entire scan (0 findings,
+    grade N/A, no warning)."""
     for path in root.rglob("*"):
         if not path.is_file():
             continue
-        if any(part in IGNORED_DIRS for part in path.parts):
+        rel_dir_parts = path.relative_to(root).parts[:-1]
+        if any(part in IGNORED_DIRS for part in rel_dir_parts):
             continue
         language = SUPPORTED_EXTENSIONS.get(path.suffix)
         if language is None:
