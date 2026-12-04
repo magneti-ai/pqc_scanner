@@ -53,14 +53,16 @@ python3 -m http.server 8421 --directory .
 
 The score is `100 * pqc_ready / (pqc_ready + classical_not_pq_safe)`. Only the two categories actually in tension get compared - a repo that's pure symmetric/hash crypto has nothing to migrate, so it gets `N/A` instead of a grade.
 
-| Grade | Score |
-|---|---|
-| A | 90-100 |
-| B | 75-89 |
-| C | 50-74 |
-| D | 25-49 |
-| F | 0-24 |
-| N/A | No classical or PQC-ready crypto found at all - nothing to grade |
+| Grade | Score | What it means |
+|---|---|---|
+| A | 90-100 | Almost all the asymmetric crypto found is already post-quantum. Little left to migrate. |
+| B | 75-89 | Mostly post-quantum, but a real chunk of classical crypto remains. |
+| C | 50-74 | Roughly split between classical and post-quantum. Meaningful exposure either way. |
+| D | 25-49 | Mostly still classical. Migration has barely started. |
+| F | 0-24 | Almost entirely, or entirely, classical. No real post-quantum adoption detected. |
+| N/A | - | No classical or post-quantum asymmetric crypto found at all - nothing to grade (the repo may still use plenty of symmetric/hash crypto, which isn't part of this score). |
+
+A grade is a ratio of what the scanner found, not a safety certification. Grade A doesn't mean a codebase is immune to quantum attacks - it means that among the asymmetric crypto calls this regex recognized, nearly all of them are post-quantum algorithms rather than classical ones. It says nothing about symmetric/hash usage, and nothing about crypto written in a way the rules don't recognize yet (see "Known limits" below).
 
 ## 20 real repos, scanned
 
