@@ -1,6 +1,7 @@
 """Command-line entry point for pqc-scan."""
 from __future__ import annotations
 
+import html
 import json
 from pathlib import Path
 from typing import Optional
@@ -222,17 +223,23 @@ def _fallback_terminal(result) -> None:
 
 
 def _fallback_html(result) -> str:
+    # Scanned content (file paths, snippets, notes) is attacker-influenced
+    # when the target is an arbitrary cloned repo - escape it the same way
+    # report/html.py does, even though this path only runs if that module's
+    # import ever broke.
     lines = [
         "<!DOCTYPE html>",
         "<html><head><meta charset='utf-8'><title>pqc-scanner report</title></head><body>",
         f"<h1>pqc-scanner report</h1>",
-        f"<p>Root: {result.root}</p>",
-        f"<p>Score: {result.score} (grade {result.grade})</p>",
+        f"<p>Root: {html.escape(str(result.root))}</p>",
+        f"<p>Score: {html.escape(str(result.score))} (grade {html.escape(result.grade)})</p>",
         "<pre>",
     ]
     for f in result.findings:
         lines.append(
-            f"{f.file}:{f.line} [{f.category.value}] {f.algorithm} - {f.note} :: {f.snippet}"
+            html.escape(
+                f"{f.file}:{f.line} [{f.category.value}] {f.algorithm} - {f.note} :: {f.snippet}"
+            )
         )
     lines.append("</pre></body></html>")
     return "\n".join(lines)
@@ -254,19 +261,21 @@ def _fallback_html_endpoint(result) -> str:
         "<!DOCTYPE html>",
         "<html><head><meta charset='utf-8'><title>pqc-scanner endpoint report</title></head><body>",
         "<h1>pqc-scanner endpoint report</h1>",
-        f"<p>Host: {result.host}</p>",
-        f"<p>Score: {result.score} (grade {result.grade})</p>",
+        f"<p>Host: {html.escape(result.host)}</p>",
+        f"<p>Score: {html.escape(str(result.score))} (grade {html.escape(result.grade)})</p>",
         "<pre>",
     ]
     for f in result.findings:
         lines.append(
-            f"{f.source} port={f.port} [{f.category.value}] {f.algorithm} - {f.note}"
+            html.escape(
+                f"{f.source} port={f.port} [{f.category.value}] {f.algorithm} - {f.note}"
+            )
         )
     lines.append("</pre>")
     if result.errors:
         lines.append("<h2>Errors</h2>")
         lines.append("<pre>")
-        lines.extend(result.errors)
+        lines.extend(html.escape(err) for err in result.errors)
         lines.append("</pre>")
     lines.append("</body></html>")
     return "\n".join(lines)
