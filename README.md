@@ -53,6 +53,15 @@ python3 -m http.server 8421 --directory .
 
 The score is `100 * pqc_ready / (pqc_ready + classical_not_pq_safe)`. Only the two categories actually in tension get compared - a repo that's pure symmetric/hash crypto has nothing to migrate, so it gets `N/A` instead of a grade.
 
+| Grade | Score |
+|---|---|
+| A | 90-100 |
+| B | 75-89 |
+| C | 50-74 |
+| D | 25-49 |
+| F | 0-24 |
+| N/A | No classical or PQC-ready crypto found at all - nothing to grade |
+
 ## 20 real repos, scanned
 
 Didn't want to publish numbers against toy fixtures, so here's the scanner pointed at twenty popular, real-world codebases:
