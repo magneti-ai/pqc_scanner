@@ -28,6 +28,11 @@ python3 -m venv .venv
 
 # machine-readable output for scripting or CI
 .venv/bin/pqc-scan ./my-project --format json --out report.json
+
+# probe a live host instead of source on disk - OpenSSL version, the SSH
+# server's negotiated KEX algorithms, and (optionally) TLS group negotiation.
+# Requires an explicit authorization flag - it refuses to connect without it.
+.venv/bin/pqc-scan ssh://user@host --i-am-authorized-to-scan-this-host --tls-port 443
 ```
 
 To view an HTML report, open the file directly in a browser, or serve it locally:
@@ -48,36 +53,51 @@ python3 -m http.server 8421 --directory .
 
 The score is `100 * pqc_ready / (pqc_ready + classical_not_pq_safe)`. Only the two categories actually in tension get compared - a repo that's pure symmetric/hash crypto has nothing to migrate, so it gets `N/A` instead of a grade.
 
-## 10 real repos, scanned
+## 20 real repos, scanned
 
-Didn't want to publish numbers against toy fixtures, so here's the scanner pointed at ten popular, real-world codebases:
+Didn't want to publish numbers against toy fixtures, so here's the scanner pointed at twenty popular, real-world codebases:
 
 | Repository | Stars | Grade | Score | Classical | PQC-ready | Symmetric | Hash |
 |---|---|---|---|---|---|---|---|
+| [golang/go](https://github.com/golang/go) | 139,778 | F | 24.8 | 288 | 95 | 69 | 178 |
+| [kubernetes/kubernetes](https://github.com/kubernetes/kubernetes) | 129,220 | F | 0.9 | 224 | 2 | 47 | 119 |
 | [ethereum/go-ethereum](https://github.com/ethereum/go-ethereum) | 51,494 | F | 0.0 | 93 | 0 | 20 | 53 |
-| [paramiko/paramiko](https://github.com/paramiko/paramiko) | 9,924 | F | 0.0 | 7 | 0 | 4 | 0 |
-| [signalapp/libsignal](https://github.com/signalapp/libsignal) | 6,208 | F | 0.0 | 7 | 0 | 12 | 230 |
+| [tailscale/tailscale](https://github.com/tailscale/tailscale) | 40,247 | F | 10.1 | 170 | 19 | 4 | 87 |
+| [hashicorp/vault](https://github.com/hashicorp/vault) | 36,595 | F | 2.7 | 430 | 12 | 18 | 108 |
+| [openjdk/jdk](https://github.com/openjdk/jdk) | 23,605 | F | 12.8 | 150 | 22 | 58 | 23 |
+| [paramiko/paramiko](https://github.com/paramiko/paramiko) | 9,924 | D | 36.4 | 7 | 4 | 4 | 0 |
+| [rustls/rustls](https://github.com/rustls/rustls) | 7,894 | A | 100.0 | 0 | 70 | 0 | 8 |
+| [pyca/cryptography](https://github.com/pyca/cryptography) | 7,871 | C | 57.5 | 244 | 330 | 154 | 652 |
+| [cosmos/cosmos-sdk](https://github.com/cosmos/cosmos-sdk) | 7,096 | F | 0.0 | 18 | 0 | 0 | 55 |
+| [signalapp/libsignal](https://github.com/signalapp/libsignal) | 6,208 | C | 61.1 | 7 | 11 | 12 | 230 |
 | [bitcoinjs/bitcoinjs-lib](https://github.com/bitcoinjs/bitcoinjs-lib) | 6,004 | N/A | - | 0 | 0 | 0 | 0 |
-| [bcgit/bc-java](https://github.com/bcgit/bc-java) | 2,718 | B | 88.5 | 392 | 3024 | 74 | 15 |
+| [bcgit/bc-java](https://github.com/bcgit/bc-java) | 2,718 | B | 89.0 | 392 | 3176 | 74 | 15 |
 | [indutny/elliptic](https://github.com/indutny/elliptic) | 1,765 | N/A | - | 0 | 0 | 0 | 2 |
-| [cloudflare/circl](https://github.com/cloudflare/circl) | 1,762 | F | 19.5 | 66 | 16 | 8 | 32 |
+| [cloudflare/circl](https://github.com/cloudflare/circl) | 1,762 | D | 26.7 | 66 | 24 | 8 | 32 |
+| [rosenpass/rosenpass](https://github.com/rosenpass/rosenpass) | 1,498 | C | 71.4 | 4 | 10 | 6 | 0 |
 | [RustCrypto/RSA](https://github.com/RustCrypto/RSA) | 678 | F | 0.0 | 71 | 0 | 0 | 209 |
-| [Yubico/java-webauthn-server](https://github.com/Yubico/java-webauthn-server) | 571 | F | 0.0 | 4 | 0 | 0 | 1 |
+| [Yubico/java-webauthn-server](https://github.com/Yubico/java-webauthn-server) | 571 | D | 42.9 | 4 | 3 | 0 | 1 |
+| [paulmillr/noble-post-quantum](https://github.com/paulmillr/noble-post-quantum) | 380 | A | 100.0 | 0 | 26 | 0 | 0 |
 | [open-quantum-safe/liboqs-python](https://github.com/open-quantum-safe/liboqs-python) | 247 | A | 100.0 | 0 | 47 | 0 | 0 |
 
-go-ethereum - 51k stars, the thing roughly half a trillion dollars of on-chain value runs on - comes back grade F: 93 classical calls, zero post-quantum. Not a cherry-picked result either - seven of these ten repos scored F. The two that didn't are a library built to be post-quantum from day one (liboqs-python, A) and Bouncy Castle, which ships nearly every NIST PQC algorithm anyway (B).
+The headline hasn't changed from the first ten: Go's own standard library - 140k stars, what a sizable fraction of all backend infrastructure is written in - still comes back grade F. Kubernetes, built on that same standard library, scores 0.9. go-ethereum, bouncing on roughly half a trillion dollars of on-chain value, is a flat zero. Mass classical adoption is still the norm, not the exception.
 
-### Where the scanner itself got it wrong
+### The scanner was wrong in six places, so we fixed it
 
-Before writing any of this down, we checked the source by hand, repo by repo. Good thing we did - three of these F grades are wrong, because the codebases already added post-quantum crypto under a name our rules don't recognize yet:
+The first ten-repo run disclosed three cases where the scanner missed real post-quantum adoption under an unrecognized name (paramiko, libsignal, Yubico's webauthn-server). Running it against ten more repos turned up the same problem at a much bigger scale: **golang/go, openjdk/jdk, pyca/cryptography, kubernetes, vault, and cosmos-sdk all came back as false zero-PQC**, and this time it wasn't an obscure third-party crate name - it was three major language ecosystems shipping NIST-standardized ML-KEM/ML-DSA support natively, after our rules were written:
 
-- paramiko has a `kex_mlkem.py`, using the `cryptography` package's native ML-KEM support. Our Python rules only look for the `oqs` and `pqcrypto` libraries.
-- libsignal pulls in `libcrux-ml-kem` for its PQXDH key exchange, right there in `rust/protocol/Cargo.toml`. Our Rust rules only recognize `pqcrypto-kyber`, `pqcrypto-dilithium`, and `oqs`.
-- Yubico's webauthn-server calls `Signature.getInstance("ML-DSA-65")` directly through the standard JCA API. Our Java rules only catch Bouncy Castle's own PQC provider pattern.
+- Go 1.24 added `crypto/mlkem` to the standard library itself, plus `X25519MLKEM768` as the default hybrid key exchange in `crypto/tls`.
+- JDK 24 registered `ML-KEM` and `ML-DSA` as standard JCA algorithm names (JEP 496/497) - no third-party provider needed anymore.
+- The `cryptography` package added native `mlkem`/`mldsa` modules (47.0.0 and 49.0.0) - the same module paramiko's own `kex_mlkem.py` draws on.
 
-Two more results - bitcoinjs-lib and elliptic, both N/A or all-zero - are a different kind of blind spot. bitcoinjs-lib depends on `tiny-secp256k1`, not `elliptic`, and our rule only knows the latter by name. elliptic is the package itself, so it never requires itself - you'd have to scan something that *depends* on it, not the library.
+That's a different kind of gap than a one-off crate name: it meant every consumer of these three ecosystems' own standard libraries was getting graded as if post-quantum crypto didn't exist for them. We verified the exact current API surface against primary sources and added real rules for all three, plus `aws-lc-rs`'s ML-KEM path (what rustls actually uses by default) and the `@noble/post-quantum` npm package. Re-scanning: paramiko, Yubico, pyca/cryptography, rustls, and noble-post-quantum all jumped to accurate, much better grades. **libsignal went from a disclosed gap to correctly detected too** - not because we added a rule for its actual crate (`libcrux-ml-kem`), but because Signal's own protocol code names its internal key-type enum `KeyType::MLKEM1024`, which the broadened pattern happened to catch anyway.
 
-Detecting "is this post-quantum" by library name turns out to be harder than it sounds, mostly because the names keep changing and nobody's settled on one. Felt worth saying out loud rather than quietly shipping a table that's wrong in five places.
+Two things that look like contradictions but aren't:
+
+- **Kubernetes scores 0.9 despite running on a Go version that does hybrid-PQ TLS by default.** That's real - the scanner can only credit code that actually touches a PQC-relevant API, and k8s's own source barely references `mlkem`/`X25519MLKEM768` directly (2 hits). Inheriting safer defaults from your runtime isn't the same as your own code using them, and conflating the two would be a worse README than an honest one.
+- **Tailscale scores 10.1, and its own docs say it isn't post-quantum yet - both are true.** The 19 PQC hits are all in Tailscale's control-plane HTTPS code (their `derper` relay, control server TLS tests), which inherits Go's default. Their docs are talking about the WireGuard tunnel's own crypto, a completely different code path, which is still classical. Checked the actual matched lines by hand before trusting this one.
+
+What's still a real, unfixed gap: **cosmos-sdk's ML-DSA-65 account/validator keys don't show up (still 0 PQC)** - it's not using the JCA/stdlib/aws-lc-rs path any of today's new rules cover, and we haven't found the actual mechanism yet. And the original JS dependency-name gaps are unchanged: **bitcoinjs-lib** depends on `tiny-secp256k1`, not `elliptic`, and **elliptic** is the package itself, so it never imports itself by name - both still read as N/A/zero for reasons that have nothing to do with their actual crypto posture.
 
 ## Supported languages
 
@@ -90,6 +110,7 @@ pqc_scanner/
   models.py        Rule / Finding / ScanResult / scoring, shared by everything else
   scanner.py        walks a directory, applies every matching Rule, builds a ScanResult
   github.py         shallow-clones a GitHub URL to a temp dir for scanning
+  endpoint.py        SSH connectivity, target parsing, and the live-posture checks
   cli.py             the pqc-scan command
   rules/             one file per language, each a list of Rule objects
   report/
@@ -97,6 +118,7 @@ pqc_scanner/
     html.py            standalone shareable HTML report
 tests/
   test_scanner.py
+  test_endpoint.py
   fixtures/           sample files per language, used by the tests
 ```
 
@@ -104,4 +126,5 @@ tests/
 
 - Regex, not AST. It'll catch the right API calls but won't survive unusual formatting, and it has no idea what the code does with a key once it's generated.
 - Always exits 0 - no CI-gating flag yet. Wire one up yourself if you want a bad grade to fail a build.
-- If a library isn't in the rule files, usage of it just doesn't show up. That's a coverage gap, not a verdict that the code is safe - see the section above for three real examples.
+- If a library isn't in the rule files, usage of it just doesn't show up. That's a coverage gap, not a verdict that the code is safe - cosmos-sdk's ML-DSA keys and the two JS dependency-name misses above are current real examples.
+- Endpoint scanning (`pqc-scan ssh://...`) only covers OpenSSL version, SSH KEX algorithms, and TLS group negotiation so far - it doesn't yet mirror and scan the remote source tree in one command (`mirror_source` exists in `endpoint.py` for that, just not wired into the CLI yet), and there's no WinRM/Windows equivalent yet either.
