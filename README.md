@@ -74,9 +74,9 @@ The score is `100 * pqc_ready / (pqc_ready + classical_not_pq_safe)`. Only the t
 
 A grade is a ratio of what the scanner found, not a safety certification. Grade A doesn't mean a codebase is immune to quantum attacks - it means that among the asymmetric crypto calls this regex recognized, nearly all of them are post-quantum algorithms rather than classical ones. It says nothing about symmetric/hash usage, and nothing about crypto written in a way the rules don't recognize yet (see "Known limits" below).
 
-## 20 real repos, scanned
+## 29 real repos, scanned
 
-Didn't want to publish numbers against toy fixtures, so here's the scanner pointed at twenty popular, real-world codebases:
+Didn't want to publish numbers against toy fixtures, so here's the scanner pointed at twenty-nine popular, real-world codebases:
 
 | Repository | Stars | Grade | Score | Classical | PQC-ready | Symmetric | Hash |
 |---|---|---|---|---|---|---|---|
@@ -100,10 +100,19 @@ Didn't want to publish numbers against toy fixtures, so here's the scanner point
 | [Yubico/java-webauthn-server](https://github.com/Yubico/java-webauthn-server) | 571 | D | 42.9 | 4 | 3 | 0 | 1 |
 | [paulmillr/noble-post-quantum](https://github.com/paulmillr/noble-post-quantum) | 380 | A | 100.0 | 0 | 26 | 0 | 0 |
 | [open-quantum-safe/liboqs-python](https://github.com/open-quantum-safe/liboqs-python) | 247 | A | 100.0 | 0 | 47 | 0 | 0 |
+| [elastic/elasticsearch](https://github.com/elastic/elasticsearch) | 78,945 | F | 0.0 | 15 | 0 | 1 | 15 |
+| [moby/moby](https://github.com/moby/moby) | 72,343 | F | 0.0 | 2 | 0 | 0 | 18 |
+| [hashicorp/terraform](https://github.com/hashicorp/terraform) | 50,500 | F | 0.0 | 4 | 0 | 0 | 17 |
+| [curl/curl](https://github.com/curl/curl) | 43,819 | F | 0.0 | 2 | 0 | 0 | 7 |
+| [apache/kafka](https://github.com/apache/kafka) | 34,409 | F | 0.0 | 3 | 0 | 0 | 3 |
+| [openssl/openssl](https://github.com/openssl/openssl) | 31,626 | C | 71.8 | 57 | 145 | 110 | 66 |
+| [postgres/postgres](https://github.com/postgres/postgres) | 23,072 | F | 0.0 | 1 | 0 | 11 | 6 |
+| [dotnet/runtime](https://github.com/dotnet/runtime) | 18,481 | F | 6.2 | 541 | 36 | 130 | 86 |
+| [openssh/openssh-portable](https://github.com/openssh/openssh-portable) | 4,132 | C | 57.1 | 9 | 12 | 1 | 13 |
 
-The headline hasn't changed from the first ten: Go's own standard library - 140k stars, what a sizable fraction of all backend infrastructure is written in - still comes back grade F. Kubernetes, built on that same standard library, scores 0.9. go-ethereum, bouncing on roughly half a trillion dollars of on-chain value, is a flat zero. Mass classical adoption is still the norm, not the exception.
+The headline hasn't changed from the first ten: Go's own standard library - 140k stars, what a sizable fraction of all backend infrastructure is written in - still comes back grade F. Kubernetes, built on that same standard library, scores 0.9. go-ethereum, bouncing on roughly half a trillion dollars of on-chain value, is a flat zero. Mass classical adoption is still the norm, not the exception. Most of the newest batch - elasticsearch, moby, terraform, curl, kafka, postgres - sit at or near zero for the same structural reason: they delegate their actual TLS/key-exchange work to a backend library or the runtime underneath them, rather than calling PQC-relevant APIs in their own source. A low score there says "this specific codebase's own code doesn't touch post-quantum crypto," not "this software can't support it."
 
-### The scanner was wrong in six places, so we fixed it
+### The scanner was wrong in eight places, so we fixed it
 
 The first ten-repo run disclosed three cases where the scanner missed real post-quantum adoption under an unrecognized name (paramiko, libsignal, Yubico's webauthn-server). Running it against ten more repos turned up the same problem at a much bigger scale: **golang/go, openjdk/jdk, pyca/cryptography, kubernetes, vault, and cosmos-sdk all came back as false zero-PQC**, and this time it wasn't an obscure third-party crate name - it was three major language ecosystems shipping NIST-standardized ML-KEM/ML-DSA support natively, after our rules were written:
 
@@ -112,6 +121,13 @@ The first ten-repo run disclosed three cases where the scanner missed real post-
 - The `cryptography` package added native `mlkem`/`mldsa` modules (47.0.0 and 49.0.0) - the same module paramiko's own `kex_mlkem.py` draws on.
 
 That's a different kind of gap than a one-off crate name: it meant every consumer of these three ecosystems' own standard libraries was getting graded as if post-quantum crypto didn't exist for them. We verified the exact current API surface against primary sources and added real rules for all three, plus `aws-lc-rs`'s ML-KEM path (what rustls actually uses by default) and the `@noble/post-quantum` npm package. Re-scanning: paramiko, Yubico, pyca/cryptography, rustls, and noble-post-quantum all jumped to accurate, much better grades. **libsignal went from a disclosed gap to correctly detected too** - not because we added a rule for its actual crate (`libcrux-ml-kem`), but because Signal's own protocol code names its internal key-type enum `KeyType::MLKEM1024`, which the broadened pattern happened to catch anyway.
+
+Scanning C and OpenSSH after adding C/C++ support turned up the same pattern a fourth and fifth time, and this round the gap was even more striking than the earlier ones - **openssl/openssl itself came back grade F (0 PQC hits) against the actual library this project's own C rules were modeled on**, and **openssh/openssh-portable, the project that coined the algorithm names our Go and Rust rules already detect, came back grade F too**:
+
+- OpenSSL 3.5 added ML-KEM and ML-DSA as native, built-in `EVP_PKEY` types (`EVP_PKEY_ML_KEM_768`, algorithm name `"ML-KEM-768"`, and the ML-DSA equivalents) - no `oqs-provider` plugin needed anymore, confirmed by reading `crypto/ml_kem/ml_kem.c` and `crypto/ml_dsa/ml_dsa_params.c` directly.
+- OpenSSH's own `myproposal.h` and `kexgen.c` define `mlkem768x25519-sha256` and `sntrup761x25519-sha512` as literal KEX algorithm strings - the exact names other implementations advertise when they claim PQC-hybrid SSH support, sitting right there in the code that invented them.
+
+Added rules for both. openssl/openssl went from F/0.0 to **C/71.8** (145 PQC hits, sampled by hand - test suite macros instantiating ML-KEM-512/768/1024 and ML-DSA-44/65/87, and real `EVP_PKEY_CTX_new_from_name` calls, not noise). openssh-portable went from F/0.0 to **C/57.1**. Re-running the earlier batch, nodejs/node also jumped (it vendors a chunk of this surface) - still being verified by hand before we publish its new number here.
 
 Two things that look like contradictions but aren't:
 

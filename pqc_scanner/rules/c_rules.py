@@ -189,6 +189,31 @@ RULES: list[Rule] = [
         category=Category.HASH_INFO,
         note="These libsodium hash functions are not a key-exchange or signature scheme, and Shor's algorithm does not apply to them, so they stay informational here rather than a quantum risk.",
     ),
+    # --- PQC_READY (native stdlib/standard-API additions) ---
+    Rule(
+        id="c-openssl-native-mlkem",
+        language="c",
+        pattern=r"\bEVP_PKEY_ML_KEM_(?:512|768|1024)\b|\"ML-KEM-(?:512|768|1024)\"",
+        algorithm="ML-KEM (OpenSSL 3.5+ native EVP_PKEY type)",
+        category=Category.PQC_READY,
+        note="OpenSSL 3.5 added ML-KEM as a built-in EVP_PKEY type (EVP_PKEY_ML_KEM_512/768/1024, algorithm name \"ML-KEM-768\" etc.) - no oqs-provider or other plugin needed anymore.",
+    ),
+    Rule(
+        id="c-openssl-native-mldsa",
+        language="c",
+        pattern=r"\bEVP_PKEY_ML_DSA_(?:44|65|87)\b|\"ML-DSA-(?:44|65|87)\"",
+        algorithm="ML-DSA (OpenSSL 3.5+ native EVP_PKEY type)",
+        category=Category.PQC_READY,
+        note="OpenSSL 3.5 added ML-DSA as a built-in EVP_PKEY type (EVP_PKEY_ML_DSA_44/65/87, algorithm name \"ML-DSA-65\" etc.) - no oqs-provider or other plugin needed anymore.",
+    ),
+    Rule(
+        id="c-ssh-pqc-hybrid-kex",
+        language="c",
+        pattern=r"\b(?:mlkem768x25519|sntrup761x25519)\b",
+        algorithm="mlkem768x25519 / sntrup761x25519 (SSH hybrid KEX)",
+        category=Category.PQC_READY,
+        note="These are OpenSSH's own post-quantum hybrid key-exchange methods (ML-KEM-768+X25519 and Streamlined NTRU Prime+X25519) - OpenSSH itself originated these algorithm names.",
+    ),
 ]
 
 register(RULES)
