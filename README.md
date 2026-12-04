@@ -1,10 +1,10 @@
 # pqc-scanner
 
-Scans a codebase for cryptography that will not survive a quantum computer, and gives it a letter grade.
+Scans a codebase for cryptography that quantum computers will eventually break, and grades it.
 
-RSA, DSA, ECDSA, ECDH, and plain Diffie-Hellman all rely on math (integer factoring, discrete logarithms) that Shor's algorithm solves efficiently on a sufficiently capable quantum computer. Post-quantum algorithms like Kyber (ML-KEM), Dilithium (ML-DSA), Falcon, and SPHINCS+ don't have that problem. This tool finds which one your code is actually using.
+RSA, DSA, ECDSA, ECDH, and plain Diffie-Hellman all depend on factoring or discrete logs being hard. Shor's algorithm kills that assumption on a large enough quantum computer. Kyber (ML-KEM), Dilithium (ML-DSA), Falcon, and SPHINCS+ don't have this problem - they're built on math nobody knows how to speed up with a quantum computer. This tool tells you which camp your code is actually in.
 
-It's deliberately a blunt instrument: regex pattern matching over source files, not a cryptographic audit. The point is to make the scale of the migration visible in thirty seconds, not to replace a real security review.
+It's regex over source files, nothing fancier. That's on purpose - a real audit needs a human, but most codebases don't even have a rough number for "how much of our crypto is quantum-safe." This gets you that number in under a minute.
 
 ## Install
 
@@ -46,11 +46,11 @@ python3 -m http.server 8421 --directory .
 | `symmetric_ok` | Fine against quantum attacks in practice | AES, ChaCha20 |
 | `hash_info` | Informational only, not broken by Shor's algorithm | SHA-256, SHA-3, SHA-512 |
 
-The score is `100 * pqc_ready / (pqc_ready + classical_not_pq_safe)` - it only compares the two categories that are actually in tension. A repo with no asymmetric crypto at all (pure symmetric/hash usage) gets `N/A`, not a grade, since there's nothing to migrate.
+The score is `100 * pqc_ready / (pqc_ready + classical_not_pq_safe)`. Only the two categories actually in tension get compared - a repo that's pure symmetric/hash crypto has nothing to migrate, so it gets `N/A` instead of a grade.
 
-## We ran it against 10 real repositories
+## 10 real repos, scanned
 
-Not synthetic fixtures - actual, widely used, open source code.
+Didn't want to publish numbers against toy fixtures, so here's the scanner pointed at ten popular, real-world codebases:
 
 | Repository | Stars | Grade | Score | Classical | PQC-ready | Symmetric | Hash |
 |---|---|---|---|---|---|---|---|
@@ -65,22 +65,19 @@ Not synthetic fixtures - actual, widely used, open source code.
 | [Yubico/java-webauthn-server](https://github.com/Yubico/java-webauthn-server) | 571 | F | 0.0 | 4 | 0 | 0 | 1 |
 | [open-quantum-safe/liboqs-python](https://github.com/open-quantum-safe/liboqs-python) | 247 | A | 100.0 | 0 | 47 | 0 | 0 |
 
-The headline: **a project backing roughly half a trillion dollars of on-chain value runs on 93 classical, zero post-quantum, cryptographic calls.** That's go-ethereum - 51k stars, grade F. It's not an outlier. Seven of the ten repos we scanned scored F. The only ones that didn't were a library built specifically to be post-quantum (liboqs-python, grade A) and a crypto provider that ships nearly every NIST PQC algorithm by design (Bouncy Castle, grade B).
+go-ethereum - 51k stars, the thing roughly half a trillion dollars of on-chain value runs on - comes back grade F: 93 classical calls, zero post-quantum. Not a cherry-picked result either - seven of these ten repos scored F. The two that didn't are a library built to be post-quantum from day one (liboqs-python, A) and Bouncy Castle, which ships nearly every NIST PQC algorithm anyway (B).
 
-### What this run exposed about the scanner itself, not just the targets
+### Where the scanner itself got it wrong
 
-We verified every number in that table by hand against the actual source before writing it down, not just trusted the tool blindly. That surfaced three real post-quantum adoptions this scanner's current rule set does not catch:
+Before writing any of this down, we checked the source by hand, repo by repo. Good thing we did - three of these F grades are wrong, because the codebases already added post-quantum crypto under a name our rules don't recognize yet:
 
-- **paramiko already ships a post-quantum key exchange** (`kex_mlkem.py`, via the `cryptography` package's native ML-KEM support), but our Python rules only recognize the `oqs` and `pqcrypto` libraries, not `cryptography`'s own `mlkem` module. Paramiko's real grade is better than F.
-- **Signal's libsignal uses `libcrux-ml-kem` for its PQXDH key exchange** - Kyber/ML-KEM is genuinely in there, pulled in directly by `rust/protocol/Cargo.toml` - but our Rust rules only know the `pqcrypto-kyber`, `pqcrypto-dilithium`, and `oqs` crate names. libsignal's real grade is better than F too.
-- **Yubico's WebAuthn server already calls `Signature.getInstance("ML-DSA-65")`** - a post-quantum signature algorithm, right there in the standard JCA API - but our Java rules only recognize Bouncy Castle's specific PQC provider pattern, not that algorithm name directly.
+- paramiko has a `kex_mlkem.py`, using the `cryptography` package's native ML-KEM support. Our Python rules only look for the `oqs` and `pqcrypto` libraries.
+- libsignal pulls in `libcrux-ml-kem` for its PQXDH key exchange, right there in `rust/protocol/Cargo.toml`. Our Rust rules only recognize `pqcrypto-kyber`, `pqcrypto-dilithium`, and `oqs`.
+- Yubico's webauthn-server calls `Signature.getInstance("ML-DSA-65")` directly through the standard JCA API. Our Java rules only catch Bouncy Castle's own PQC provider pattern.
 
-And two results are N/A or all-zero for a different reason - the repo depends on a package our rules don't know by name, not because it's actually clean:
+Two more results - bitcoinjs-lib and elliptic, both N/A or all-zero - are a different kind of blind spot. bitcoinjs-lib depends on `tiny-secp256k1`, not `elliptic`, and our rule only knows the latter by name. elliptic is the package itself, so it never requires itself - you'd have to scan something that *depends* on it, not the library.
 
-- **bitcoinjs-lib** depends on `tiny-secp256k1`, not `elliptic` - our rule only recognizes the latter by package name.
-- **indutny/elliptic** is the `elliptic` package itself, so it never imports itself by that name. Scanning a library's own source for how it's *consumed* elsewhere doesn't work - you'd need to scan its dependents instead.
-
-None of that means the tool is broken. It means detecting post-quantum adoption by name is genuinely hard, because the library names are fragmented and new ones show up constantly. That's exactly the kind of blind spot an awareness tool should disclose, not paper over.
+Detecting "is this post-quantum" by library name turns out to be harder than it sounds, mostly because the names keep changing and nobody's settled on one. Felt worth saying out loud rather than quietly shipping a table that's wrong in five places.
 
 ## Supported languages
 
@@ -103,8 +100,8 @@ tests/
   fixtures/           sample files per language, used by the tests
 ```
 
-## Known limits (v1, by design)
+## Known limits
 
-- Regex-based, not AST-based - it can be fooled by unusual formatting and it doesn't understand code semantics. Good enough to flag "you're calling this API," not to prove you aren't.
-- No CI-gating exit code yet (always exits 0). Add one if you want to fail a build on a bad grade - it isn't there on purpose, not an oversight.
-- A crypto library this doesn't know about yet produces no findings for that usage, not a false "safe" result - it just means nobody taught the scanner that pattern yet.
+- Regex, not AST. It'll catch the right API calls but won't survive unusual formatting, and it has no idea what the code does with a key once it's generated.
+- Always exits 0 - no CI-gating flag yet. Wire one up yourself if you want a bad grade to fail a build.
+- If a library isn't in the rule files, usage of it just doesn't show up. That's a coverage gap, not a verdict that the code is safe - see the section above for three real examples.
