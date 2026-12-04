@@ -112,29 +112,25 @@ Didn't want to publish numbers against toy fixtures, so here's the scanner point
 
 The headline hasn't changed from the first ten: Go's own standard library - 140k stars, what a sizable fraction of all backend infrastructure is written in - still comes back grade F. Kubernetes, built on that same standard library, scores 0.9. go-ethereum, bouncing on roughly half a trillion dollars of on-chain value, is a flat zero. Mass classical adoption is still the norm, not the exception. Most of the newest batch - elasticsearch, moby, terraform, curl, kafka, postgres - sit at or near zero for the same structural reason: they delegate their actual TLS/key-exchange work to a backend library or the runtime underneath them, rather than calling PQC-relevant APIs in their own source. A low score there says "this specific codebase's own code doesn't touch post-quantum crypto," not "this software can't support it."
 
-### The scanner was wrong in eight places, so we fixed it
+### Native post-quantum support across ecosystems
 
-The first ten-repo run disclosed three cases where the scanner missed real post-quantum adoption under an unrecognized name (paramiko, libsignal, Yubico's webauthn-server). Running it against ten more repos turned up the same problem at a much bigger scale: **golang/go, openjdk/jdk, pyca/cryptography, kubernetes, vault, and cosmos-sdk all came back as false zero-PQC**, and this time it wasn't an obscure third-party crate name - it was three major language ecosystems shipping NIST-standardized ML-KEM/ML-DSA support natively, after our rules were written:
+A growing set of language ecosystems and libraries now ship ML-KEM/ML-DSA support directly in their standard library or default crypto provider, rather than through a separate third-party package. Detection rules account for this directly:
 
-- Go 1.24 added `crypto/mlkem` to the standard library itself, plus `X25519MLKEM768` as the default hybrid key exchange in `crypto/tls`.
-- JDK 24 registered `ML-KEM` and `ML-DSA` as standard JCA algorithm names (JEP 496/497) - no third-party provider needed anymore.
-- The `cryptography` package added native `mlkem`/`mldsa` modules (47.0.0 and 49.0.0) - the same module paramiko's own `kex_mlkem.py` draws on.
+- Go 1.24 added `crypto/mlkem` to the standard library, plus `X25519MLKEM768` as the default hybrid key exchange in `crypto/tls`.
+- JDK 24 registered `ML-KEM` and `ML-DSA` as standard JCA algorithm names (JEP 496/497).
+- The Python `cryptography` package added native `mlkem`/`mldsa` modules (47.0.0 and 49.0.0) - the same module paramiko's `kex_mlkem.py` draws on.
+- `aws-lc-rs` exposes an ML-KEM key-exchange group (rustls's default crypto provider), and the `@noble/post-quantum` npm package covers the JS/TS ecosystem.
+- OpenSSL 3.5 added ML-KEM and ML-DSA as native, built-in `EVP_PKEY` types (`EVP_PKEY_ML_KEM_768`, algorithm name `"ML-KEM-768"`, and the ML-DSA equivalents).
+- OpenSSH's own `myproposal.h` and `kexgen.c` define `mlkem768x25519-sha256` and `sntrup761x25519-sha512` as the hybrid KEX algorithm names other SSH implementations advertise when they claim PQC support.
 
-That's a different kind of gap than a one-off crate name: it meant every consumer of these three ecosystems' own standard libraries was getting graded as if post-quantum crypto didn't exist for them. We verified the exact current API surface against primary sources and added real rules for all three, plus `aws-lc-rs`'s ML-KEM path (what rustls actually uses by default) and the `@noble/post-quantum` npm package. Re-scanning: paramiko, Yubico, pyca/cryptography, rustls, and noble-post-quantum all jumped to accurate, much better grades. **libsignal went from a disclosed gap to correctly detected too** - not because we added a rule for its actual crate (`libcrux-ml-kem`), but because Signal's own protocol code names its internal key-type enum `KeyType::MLKEM1024`, which the broadened pattern happened to catch anyway.
+With these rules in place, paramiko, Yubico's webauthn-server, pyca/cryptography, rustls, noble-post-quantum, openssl/openssl, and openssh/openssh-portable all score against their actual current API surface. libsignal is also detected, via its internal key-type enum `KeyType::MLKEM1024`, even though its underlying crate (`libcrux-ml-kem`) isn't referenced by name in any rule.
 
-Scanning C and OpenSSH after adding C/C++ support turned up the same pattern a fourth and fifth time, and this round the gap was even more striking than the earlier ones - **openssl/openssl itself came back grade F (0 PQC hits) against the actual library this project's own C rules were modeled on**, and **openssh/openssh-portable, the project that coined the algorithm names our Go and Rust rules already detect, came back grade F too**:
+### Reading specific results
 
-- OpenSSL 3.5 added ML-KEM and ML-DSA as native, built-in `EVP_PKEY` types (`EVP_PKEY_ML_KEM_768`, algorithm name `"ML-KEM-768"`, and the ML-DSA equivalents) - no `oqs-provider` plugin needed anymore, confirmed by reading `crypto/ml_kem/ml_kem.c` and `crypto/ml_dsa/ml_dsa_params.c` directly.
-- OpenSSH's own `myproposal.h` and `kexgen.c` define `mlkem768x25519-sha256` and `sntrup761x25519-sha512` as literal KEX algorithm strings - the exact names other implementations advertise when they claim PQC-hybrid SSH support, sitting right there in the code that invented them.
-
-Added rules for both. openssl/openssl went from F/0.0 to **C/71.8** (145 PQC hits, sampled by hand - test suite macros instantiating ML-KEM-512/768/1024 and ML-DSA-44/65/87, and real `EVP_PKEY_CTX_new_from_name` calls, not noise). openssh-portable went from F/0.0 to **C/57.1**. Re-running the earlier batch, nodejs/node also jumped (it vendors a chunk of this surface) - still being verified by hand before we publish its new number here.
-
-Two things that look like contradictions but aren't:
-
-- **Kubernetes scores 0.9 despite running on a Go version that does hybrid-PQ TLS by default.** That's real - the scanner can only credit code that actually touches a PQC-relevant API, and k8s's own source barely references `mlkem`/`X25519MLKEM768` directly (2 hits). Inheriting safer defaults from your runtime isn't the same as your own code using them, and conflating the two would be a worse README than an honest one.
-- **Tailscale scores 10.1, and its own docs say it isn't post-quantum yet - both are true.** The 19 PQC hits are all in Tailscale's control-plane HTTPS code (their `derper` relay, control server TLS tests), which inherits Go's default. Their docs are talking about the WireGuard tunnel's own crypto, a completely different code path, which is still classical. Checked the actual matched lines by hand before trusting this one.
-
-What's still a real, unfixed gap: **cosmos-sdk's ML-DSA-65 account/validator keys don't show up (still 0 PQC)** - it's not using the JCA/stdlib/aws-lc-rs path any of today's new rules cover, and we haven't found the actual mechanism yet. And the original JS dependency-name gaps are unchanged: **bitcoinjs-lib** depends on `tiny-secp256k1`, not `elliptic`, and **elliptic** is the package itself, so it never imports itself by name - both still read as N/A/zero for reasons that have nothing to do with their actual crypto posture.
+- **Kubernetes scores 0.9 despite running on a Go version that does hybrid-PQ TLS by default.** The scanner only credits code that calls a PQC-relevant API directly; k8s's own source references `mlkem`/`X25519MLKEM768` directly in just 2 places. A score reflects what a codebase's own code calls, not what its runtime defaults to.
+- **Tailscale scores 10.1; its own docs describe the product as not post-quantum yet.** Its 19 PQC-category matches are in control-plane HTTPS code (the `derper` relay, control-server TLS), which uses Go's default hybrid key exchange. The WireGuard tunnel itself - what the docs refer to - is a separate code path using unrelated, classical cryptography.
+- **cosmos-sdk's ML-DSA-65 account/validator keys are not detected.** The implementation doesn't go through the JCA/stdlib/aws-lc-rs path current rules cover; the actual mechanism hasn't been mapped yet.
+- **bitcoinjs-lib and elliptic both read as N/A/zero.** bitcoinjs-lib depends on `tiny-secp256k1`, not `elliptic`; `elliptic` is the package itself and never imports itself by name. Neither result reflects anything about their actual crypto posture.
 
 ## Supported languages
 
