@@ -1,10 +1,10 @@
 # pqc-scanner
 
-Scans a codebase for cryptography that quantum computers will eventually break, and grades it.
+Scans source code or a live host for cryptography that quantum computers will eventually break, and grades it.
 
 RSA, DSA, ECDSA, ECDH, and plain Diffie-Hellman all depend on factoring or discrete logs being hard. Shor's algorithm kills that assumption on a large enough quantum computer. Kyber (ML-KEM), Dilithium (ML-DSA), Falcon, and SPHINCS+ don't have this problem - they're built on math nobody knows how to speed up with a quantum computer. This tool tells you which camp your code is actually in.
 
-It's regex over source files, nothing fancier. That's on purpose - a real audit needs a human, but most codebases don't even have a rough number for "how much of our crypto is quantum-safe." This gets you that number in under a minute.
+The target can be a local directory, a GitHub repo URL, or a live endpoint over SSH or WinRM - a VM, a bare-metal server, or a container, as long as it's reachable and you have credentials. Source scanning is regex over files, nothing fancier. That's on purpose - a real audit needs a human, but most codebases don't even have a rough number for "how much of our crypto is quantum-safe." This gets you that number in under a minute.
 
 ## Install
 
