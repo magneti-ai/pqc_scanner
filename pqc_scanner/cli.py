@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Optional
 
 import click
 
@@ -10,7 +11,14 @@ from .endpoint import (
     EndpointConnectionError,
     collect_endpoint_findings,
     is_ssh_target,
+    mirror_source,
     parse_ssh_target,
+)
+from .endpoint_winrm import (
+    WinRMConnectionError,
+    collect_winrm_endpoint_findings,
+    is_winrm_target,
+    parse_winrm_target,
 )
 from .github import cloned_repo, is_github_url
 from .scanner import scan_path
@@ -43,9 +51,9 @@ DEFAULT_OUT = {
     is_flag=True,
     default=False,
     help=(
-        "Required when TARGET is a remote ssh:// endpoint. Confirms you are "
-        "authorized to connect to and probe that host; without it, pqc-scan "
-        "refuses to run."
+        "Required when TARGET is a remote ssh:// or winrm:// endpoint. "
+        "Confirms you are authorized to connect to and probe that host; "
+        "without it, pqc-scan refuses to run."
     ),
 )
 @click.option(
@@ -60,41 +68,79 @@ DEFAULT_OUT = {
         "Only used when TARGET is a remote ssh:// endpoint."
     ),
 )
+@click.option(
+    "--password",
+    "password",
+    default=None,
+    help=(
+        "Password for a winrm:// target. Prefer the WINRM_PASSWORD "
+        "environment variable instead - this flag ends up in your shell "
+        "history and process list. Only used when TARGET is winrm://."
+    ),
+)
+@click.option(
+    "--remote-path",
+    "remote_path",
+    default=None,
+    help=(
+        "Also mirror this path from the remote host (via scp) and scan it "
+        "with the normal source-code rules, in addition to the live "
+        "endpoint checks. Only used when TARGET is a remote ssh:// endpoint."
+    ),
+)
 def main(
     target: str,
     fmt: str,
     out: Path,
     authorized: bool,
     tls_ports: tuple[int, ...],
+    password: Optional[str],
+    remote_path: Optional[str],
 ) -> None:
-    """Scan TARGET (a local path, GitHub URL, or ssh://user@host endpoint)
-    for cryptography that will not survive a quantum computer."""
-    if is_ssh_target(target):
+    """Scan TARGET (a local path, GitHub URL, or ssh://user@host /
+    winrm://user@host endpoint) for cryptography that will not survive a
+    quantum computer."""
+    if is_ssh_target(target) or is_winrm_target(target):
         if not authorized:
             raise click.UsageError(
                 f"Refusing to scan {target!r}: this looks like a live remote "
                 "host, not a local path or GitHub URL. pqc-scan would "
-                "connect to it over SSH and probe its cryptographic "
-                "configuration, which means running it against a machine "
-                "you don't own or don't have permission to scan may be "
-                "unlawful. Re-run with "
+                "connect to it and probe its cryptographic configuration, "
+                "which means running it against a machine you don't own or "
+                "don't have permission to scan may be unlawful. Re-run with "
                 "--i-am-authorized-to-scan-this-host once you've confirmed "
                 "you're authorized to scan this host."
             )
 
-        user, host, port = parse_ssh_target(target)
-        try:
-            endpoint_result = collect_endpoint_findings(
-                host, user=user, port=port, tls_ports=list(tls_ports)
-            )
-        except EndpointConnectionError as exc:
-            raise click.ClickException(str(exc)) from exc
+        source_result = None
+        if is_ssh_target(target):
+            user, host, port = parse_ssh_target(target)
+            try:
+                endpoint_result = collect_endpoint_findings(
+                    host, user=user, port=port, tls_ports=list(tls_ports)
+                )
+                if remote_path:
+                    with mirror_source(host, remote_path, user=user, port=port) as local_path:
+                        source_result = scan_path(local_path)
+            except EndpointConnectionError as exc:
+                raise click.ClickException(str(exc)) from exc
+        else:
+            user, host, port = parse_winrm_target(target)
+            try:
+                endpoint_result = collect_winrm_endpoint_findings(
+                    host, user=user, password=password, port=port
+                )
+            except WinRMConnectionError as exc:
+                raise click.ClickException(str(exc)) from exc
 
         if fmt == "terminal":
             try:
                 from .report import terminal as terminal_report
 
                 terminal_report.render_endpoint(endpoint_result)
+                if source_result is not None:
+                    click.echo()
+                    terminal_report.render(source_result)
             except ImportError:
                 _fallback_terminal_endpoint(endpoint_result)
             return
@@ -103,17 +149,31 @@ def main(
             out = DEFAULT_OUT[fmt]
 
         if fmt == "html":
-            # html.py has no endpoint-aware renderer yet - fall back to a
-            # minimal plain report rather than building full HTML endpoint
-            # support now.
-            content = _fallback_html_endpoint(endpoint_result)
+            try:
+                from .report import html as html_report
+
+                content = html_report.render_endpoint(endpoint_result)
+            except ImportError:
+                content = _fallback_html_endpoint(endpoint_result)
             out.write_text(content, encoding="utf-8")
             click.echo(f"Wrote HTML report to {out}")
+            if source_result is not None:
+                source_out = out.with_name(f"{out.stem}.source{out.suffix}")
+                try:
+                    from .report import html as html_report
+
+                    source_content = html_report.render(source_result, repo_name=remote_path)
+                except ImportError:
+                    source_content = _fallback_html(source_result)
+                source_out.write_text(source_content, encoding="utf-8")
+                click.echo(f"Wrote mirrored-source HTML report to {source_out}")
             return
 
         if fmt == "json":
-            content = _render_endpoint_json(endpoint_result)
-            out.write_text(content, encoding="utf-8")
+            payload = _endpoint_json_payload(endpoint_result)
+            if source_result is not None:
+                payload["source_scan"] = _json_payload(source_result)
+            out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
             click.echo(f"Wrote JSON report to {out}")
             return
         return
@@ -212,8 +272,8 @@ def _fallback_html_endpoint(result) -> str:
     return "\n".join(lines)
 
 
-def _render_endpoint_json(result) -> str:
-    payload = {
+def _endpoint_json_payload(result) -> dict:
+    return {
         "host": result.host,
         "score": result.score,
         "grade": result.grade,
@@ -231,11 +291,14 @@ def _render_endpoint_json(result) -> str:
         ],
         "errors": result.errors,
     }
-    return json.dumps(payload, indent=2)
 
 
-def _render_json(result) -> str:
-    payload = {
+def _render_endpoint_json(result) -> str:
+    return json.dumps(_endpoint_json_payload(result), indent=2)
+
+
+def _json_payload(result) -> dict:
+    return {
         "score": result.score,
         "grade": result.grade,
         "findings": [
@@ -252,7 +315,10 @@ def _render_json(result) -> str:
             for f in result.findings
         ],
     }
-    return json.dumps(payload, indent=2)
+
+
+def _render_json(result) -> str:
+    return json.dumps(_json_payload(result), indent=2)
 
 
 if __name__ == "__main__":
