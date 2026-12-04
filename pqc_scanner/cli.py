@@ -6,6 +6,12 @@ from pathlib import Path
 
 import click
 
+from .endpoint import (
+    EndpointConnectionError,
+    collect_endpoint_findings,
+    is_ssh_target,
+    parse_ssh_target,
+)
 from .github import cloned_repo, is_github_url
 from .scanner import scan_path
 
@@ -31,9 +37,87 @@ DEFAULT_OUT = {
     default=None,
     help="Output file path (used for json/html formats).",
 )
-def main(target: str, fmt: str, out: Path) -> None:
-    """Scan TARGET (a local path or GitHub URL) for cryptography that will
-    not survive a quantum computer."""
+@click.option(
+    "--i-am-authorized-to-scan-this-host",
+    "authorized",
+    is_flag=True,
+    default=False,
+    help=(
+        "Required when TARGET is a remote ssh:// endpoint. Confirms you are "
+        "authorized to connect to and probe that host; without it, pqc-scan "
+        "refuses to run."
+    ),
+)
+@click.option(
+    "--tls-port",
+    "tls_ports",
+    type=int,
+    multiple=True,
+    default=(),
+    help=(
+        "TLS port on the remote host to probe for its negotiated key "
+        "exchange group (repeatable, e.g. --tls-port 443 --tls-port 8443). "
+        "Only used when TARGET is a remote ssh:// endpoint."
+    ),
+)
+def main(
+    target: str,
+    fmt: str,
+    out: Path,
+    authorized: bool,
+    tls_ports: tuple[int, ...],
+) -> None:
+    """Scan TARGET (a local path, GitHub URL, or ssh://user@host endpoint)
+    for cryptography that will not survive a quantum computer."""
+    if is_ssh_target(target):
+        if not authorized:
+            raise click.UsageError(
+                f"Refusing to scan {target!r}: this looks like a live remote "
+                "host, not a local path or GitHub URL. pqc-scan would "
+                "connect to it over SSH and probe its cryptographic "
+                "configuration, which means running it against a machine "
+                "you don't own or don't have permission to scan may be "
+                "unlawful. Re-run with "
+                "--i-am-authorized-to-scan-this-host once you've confirmed "
+                "you're authorized to scan this host."
+            )
+
+        user, host, port = parse_ssh_target(target)
+        try:
+            endpoint_result = collect_endpoint_findings(
+                host, user=user, port=port, tls_ports=list(tls_ports)
+            )
+        except EndpointConnectionError as exc:
+            raise click.ClickException(str(exc)) from exc
+
+        if fmt == "terminal":
+            try:
+                from .report import terminal as terminal_report
+
+                terminal_report.render_endpoint(endpoint_result)
+            except ImportError:
+                _fallback_terminal_endpoint(endpoint_result)
+            return
+
+        if out is None:
+            out = DEFAULT_OUT[fmt]
+
+        if fmt == "html":
+            # html.py has no endpoint-aware renderer yet - fall back to a
+            # minimal plain report rather than building full HTML endpoint
+            # support now.
+            content = _fallback_html_endpoint(endpoint_result)
+            out.write_text(content, encoding="utf-8")
+            click.echo(f"Wrote HTML report to {out}")
+            return
+
+        if fmt == "json":
+            content = _render_endpoint_json(endpoint_result)
+            out.write_text(content, encoding="utf-8")
+            click.echo(f"Wrote JSON report to {out}")
+            return
+        return
+
     if is_github_url(target):
         with cloned_repo(target) as tmp:
             result = scan_path(tmp)
@@ -92,6 +176,62 @@ def _fallback_html(result) -> str:
         )
     lines.append("</pre></body></html>")
     return "\n".join(lines)
+
+
+def _fallback_terminal_endpoint(result) -> None:
+    click.echo(f"Scanned {result.host}")
+    click.echo(f"Findings: {len(result.findings)}")
+    click.echo(f"Score: {result.score}")
+    click.echo(f"Grade: {result.grade}")
+    if result.errors:
+        click.echo(f"Errors: {len(result.errors)}")
+        for err in result.errors:
+            click.echo(f"  - {err}")
+
+
+def _fallback_html_endpoint(result) -> str:
+    lines = [
+        "<!DOCTYPE html>",
+        "<html><head><meta charset='utf-8'><title>pqc-scanner endpoint report</title></head><body>",
+        "<h1>pqc-scanner endpoint report</h1>",
+        f"<p>Host: {result.host}</p>",
+        f"<p>Score: {result.score} (grade {result.grade})</p>",
+        "<pre>",
+    ]
+    for f in result.findings:
+        lines.append(
+            f"{f.source} port={f.port} [{f.category.value}] {f.algorithm} - {f.note}"
+        )
+    lines.append("</pre>")
+    if result.errors:
+        lines.append("<h2>Errors</h2>")
+        lines.append("<pre>")
+        lines.extend(result.errors)
+        lines.append("</pre>")
+    lines.append("</body></html>")
+    return "\n".join(lines)
+
+
+def _render_endpoint_json(result) -> str:
+    payload = {
+        "host": result.host,
+        "score": result.score,
+        "grade": result.grade,
+        "findings": [
+            {
+                "host": f.host,
+                "port": f.port,
+                "source": f.source,
+                "algorithm": f.algorithm,
+                "category": f.category.value,
+                "note": f.note,
+                "rule_id": f.rule_id,
+            }
+            for f in result.findings
+        ],
+        "errors": result.errors,
+    }
+    return json.dumps(payload, indent=2)
 
 
 def _render_json(result) -> str:
