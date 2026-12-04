@@ -33,6 +33,16 @@ python3 -m venv .venv
 # server's negotiated KEX algorithms, and (optionally) TLS group negotiation.
 # Requires an explicit authorization flag - it refuses to connect without it.
 .venv/bin/pqc-scan ssh://user@host --i-am-authorized-to-scan-this-host --tls-port 443
+
+# same, but also mirror a path from the remote host and scan it with the
+# normal source-code rules in the same command
+.venv/bin/pqc-scan ssh://user@host --i-am-authorized-to-scan-this-host --remote-path /opt/myapp
+
+# the Windows equivalent, over WinRM - checks OpenSSL (if bundled), Schannel's
+# configured cipher suites, and Get-TlsEccCurve (where the post-quantum
+# hybrid groups Windows has shipped actually show up)
+export WINRM_PASSWORD=...
+.venv/bin/pqc-scan winrm://user@host --i-am-authorized-to-scan-this-host
 ```
 
 To view an HTML report, open the file directly in a browser, or serve it locally:
@@ -112,25 +122,28 @@ What's still a real, unfixed gap: **cosmos-sdk's ML-DSA-65 account/validator key
 
 ## Supported languages
 
-Python, JavaScript/TypeScript, Go, Java, Rust. Detection rules live in `pqc_scanner/rules/<language>_rules.py` - each is a flat list of `Rule(id, language, pattern, algorithm, category, note)`. Adding a new pattern is adding one `Rule` to the right file; adding a new language is a new `*_rules.py` file plus one line in `SUPPORTED_EXTENSIONS` in `scanner.py`.
+Python, JavaScript/TypeScript, Go, Java, Rust, C/C++, C#. Detection rules live in `pqc_scanner/rules/<language>_rules.py` - each is a flat list of `Rule(id, language, pattern, algorithm, category, note)`. Adding a new pattern is adding one `Rule` to the right file; adding a new language is a new `*_rules.py` file plus one line in `SUPPORTED_EXTENSIONS` in `scanner.py`.
 
 ## Project layout
 
 ```
 pqc_scanner/
-  models.py        Rule / Finding / ScanResult / scoring, shared by everything else
-  scanner.py        walks a directory, applies every matching Rule, builds a ScanResult
-  github.py         shallow-clones a GitHub URL to a temp dir for scanning
-  endpoint.py        SSH connectivity, target parsing, and the live-posture checks
+  models.py         Rule / Finding / ScanResult / scoring, shared by everything else
+  scanner.py         walks a directory, applies every matching Rule, builds a ScanResult
+  github.py          shallow-clones a GitHub URL to a temp dir for scanning
+  endpoint.py        SSH connectivity, target parsing, source mirroring, live-posture checks
+  endpoint_winrm.py  the Windows/WinRM equivalent of endpoint.py
   cli.py             the pqc-scan command
   rules/             one file per language, each a list of Rule objects
   report/
-    terminal.py       colorized console output (rich)
-    html.py            standalone shareable HTML report
+    terminal.py      colorized console output (rich)
+    html.py          standalone shareable HTML report, for both local and endpoint scans
 tests/
   test_scanner.py
   test_endpoint.py
-  fixtures/           sample files per language, used by the tests
+  test_endpoint_winrm.py
+  test_html_endpoint.py
+  fixtures/          sample files per language, used by the tests
 ```
 
 ## Known limits
@@ -138,4 +151,5 @@ tests/
 - Regex, not AST. It'll catch the right API calls but won't survive unusual formatting, and it has no idea what the code does with a key once it's generated.
 - Always exits 0 - no CI-gating flag yet. Wire one up yourself if you want a bad grade to fail a build.
 - If a library isn't in the rule files, usage of it just doesn't show up. That's a coverage gap, not a verdict that the code is safe - cosmos-sdk's ML-DSA keys and the two JS dependency-name misses above are current real examples.
-- Endpoint scanning (`pqc-scan ssh://...`) only covers OpenSSL version, SSH KEX algorithms, and TLS group negotiation so far - it doesn't yet mirror and scan the remote source tree in one command (`mirror_source` exists in `endpoint.py` for that, just not wired into the CLI yet), and there's no WinRM/Windows equivalent yet either.
+- WinRM endpoint scanning hasn't been tested against a real Windows host yet - only against mocked `pywinrm` calls. The classification logic and target parsing are unit-tested; the actual wire protocol isn't proven.
+- `--remote-path` (mirror-and-scan over SSH) only works for ssh:// targets so far, not winrm:// ones.
