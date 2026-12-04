@@ -22,12 +22,28 @@ from .endpoint_winrm import (
     parse_winrm_target,
 )
 from .github import cloned_repo, is_github_url
+from .models import Category
 from .scanner import scan_path
 
 DEFAULT_OUT = {
     "json": Path("pqc-report.json"),
     "html": Path("pqc-report.html"),
 }
+
+# Same ordering used by report/terminal.py and report/html.py, duplicated
+# here (rather than imported from those private module-level constants) so
+# JSON output sorts findings the same deterministic way those two renderers
+# already do - important for the "JSON for scripting/CI" use case the
+# README markets, where byte-identical diffs across runs/machines matter.
+_CATEGORY_ORDER = [
+    Category.CLASSICAL_NOT_PQ_SAFE,
+    Category.PQC_READY,
+    Category.SYMMETRIC_OK,
+    Category.HASH_INFO,
+]
+_ENDPOINT_CATEGORY_ORDER = _CATEGORY_ORDER + [Category.INFO]
+_CATEGORY_RANK = {category: i for i, category in enumerate(_CATEGORY_ORDER)}
+_ENDPOINT_CATEGORY_RANK = {category: i for i, category in enumerate(_ENDPOINT_CATEGORY_ORDER)}
 
 
 @click.command()
@@ -282,6 +298,10 @@ def _fallback_html_endpoint(result) -> str:
 
 
 def _endpoint_json_payload(result) -> dict:
+    findings = sorted(
+        result.findings,
+        key=lambda f: (_ENDPOINT_CATEGORY_RANK.get(f.category, len(_ENDPOINT_CATEGORY_ORDER)), f.source),
+    )
     return {
         "host": result.host,
         "score": result.score,
@@ -296,7 +316,7 @@ def _endpoint_json_payload(result) -> dict:
                 "note": f.note,
                 "rule_id": f.rule_id,
             }
-            for f in result.findings
+            for f in findings
         ],
         "errors": result.errors,
     }
@@ -307,12 +327,28 @@ def _render_endpoint_json(result) -> str:
 
 
 def _json_payload(result) -> dict:
+    def _display_path(f) -> str:
+        # Relativize to the scan root, same as terminal.py/html.py do - the
+        # absolute local path (which can embed a username or internal
+        # directory structure) has no business in a report meant to be
+        # shared or diffed in CI.
+        if result.root is not None:
+            try:
+                return str(f.file.relative_to(result.root))
+            except ValueError:
+                pass
+        return str(f.file)
+
+    findings = sorted(
+        result.findings,
+        key=lambda f: (_CATEGORY_RANK.get(f.category, len(_CATEGORY_ORDER)), _display_path(f), f.line),
+    )
     return {
         "score": result.score,
         "grade": result.grade,
         "findings": [
             {
-                "file": str(f.file),
+                "file": _display_path(f),
                 "line": f.line,
                 "snippet": f.snippet,
                 "language": f.language,
@@ -321,7 +357,7 @@ def _json_payload(result) -> dict:
                 "note": f.note,
                 "rule_id": f.rule_id,
             }
-            for f in result.findings
+            for f in findings
         ],
     }
 

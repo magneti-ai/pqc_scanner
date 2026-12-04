@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pqc_scanner.cli import _json_payload
 from pqc_scanner.models import Category
 from pqc_scanner.scanner import scan_path
 
@@ -84,3 +85,32 @@ def test_ignored_dir_name_in_an_ancestor_path_does_not_exclude_the_scan():
 
         result_with_nested = scan_path(root)
         assert len(result_with_nested.findings) == len(result.findings)
+
+
+def test_json_payload_relativizes_paths_and_is_deterministically_sorted():
+    """Regression test: the JSON format (marketed for scripting/CI) used to
+    serialize absolute local file paths, which leak the scanning machine's
+    username/directory layout, and relied on filesystem-dependent rglob
+    order instead of a stable sort - unlike the terminal/HTML renderers."""
+    result = scan_path(FIXTURES)
+    payload = _json_payload(result)
+
+    assert payload["findings"], "expected the fixtures dir to produce findings"
+    for f in payload["findings"]:
+        assert not Path(f["file"]).is_absolute(), f"leaked absolute path: {f['file']}"
+
+    # Sorted by (category rank, file, line) - classical findings first,
+    # and non-decreasing (file, line) within a category.
+    category_rank = {
+        "classical_not_pq_safe": 0,
+        "pqc_ready": 1,
+        "symmetric_ok": 2,
+        "hash_info": 3,
+    }
+    ranks = [category_rank[f["category"]] for f in payload["findings"]]
+    assert ranks == sorted(ranks)
+
+    # Re-running against the same fixtures must produce byte-identical
+    # findings order (determinism independent of filesystem iteration order).
+    payload_again = _json_payload(scan_path(FIXTURES))
+    assert payload["findings"] == payload_again["findings"]
