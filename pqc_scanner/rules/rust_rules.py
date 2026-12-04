@@ -60,6 +60,14 @@ RULES: list[Rule] = [
         note="pqcrypto-dilithium implements the NIST-standardized Dilithium lattice-based signature scheme, so signatures produced this way are expected to remain secure even against an attacker with a quantum computer.",
     ),
     Rule(
+        id="rust-aws-lc-rs-mlkem",
+        language="rust",
+        pattern=r"\b(?:MLKEM768|MLKEM1024|X25519MLKEM768|SECP256R1MLKEM768|SECP384R1MLKEM1024)\b|\baws_lc_rs::kem::",
+        algorithm="ML-KEM (aws-lc-rs)",
+        category=Category.PQC_READY,
+        note="aws-lc-rs implements ML-KEM natively (wrapping AWS-LC), and rustls uses it as the default crypto provider for hybrid X25519MLKEM768 key exchange since 0.23.22 - a NIST-standardized post-quantum KEM with no known efficient quantum attack.",
+    ),
+    Rule(
         id="rust-oqs-crate",
         language="rust",
         pattern=r'\boqs::|^\s*oqs\s*=\s*"[^"]*"',

@@ -68,6 +68,22 @@ RULES: list[Rule] = [
         note="liboqs bundles a wide range of NIST post-quantum candidate algorithms, so relying on it signals this code is already built with quantum-resistant cryptography in mind.",
     ),
     Rule(
+        id="go-stdlib-mlkem",
+        language="go",
+        pattern=r'"crypto/mlkem"|mlkem\.(GenerateKey768|GenerateKey1024|NewDecapsulationKey768|NewDecapsulationKey1024|NewEncapsulationKey768|NewEncapsulationKey1024)\(',
+        algorithm="ML-KEM (crypto/mlkem stdlib)",
+        category=Category.PQC_READY,
+        note="Go's standard library shipped ML-KEM natively in crypto/mlkem (Go 1.24), a NIST-standardized post-quantum key encapsulation mechanism with no known efficient quantum attack.",
+    ),
+    Rule(
+        id="go-tls-x25519mlkem768",
+        language="go",
+        pattern=r"\bX25519MLKEM768\b",
+        algorithm="X25519MLKEM768 hybrid KEX (crypto/tls)",
+        category=Category.PQC_READY,
+        note="X25519MLKEM768 is a hybrid post-quantum/classical TLS key exchange that Go's crypto/tls negotiates by default on 1.24+, staying safe even if one half of the pair turns out to be broken.",
+    ),
+    Rule(
         id="go-aes",
         language="go",
         pattern=r'"crypto/aes"|aes\.NewCipher\(',

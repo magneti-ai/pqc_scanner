@@ -93,6 +93,14 @@ RULES: list[Rule] = [
         category=Category.PQC_READY,
         note="This code uses liboqs-node, bindings to the post-quantum liboqs library, putting it ahead of the curve on quantum-resistant cryptography.",
     ),
+    Rule(
+        id="js-noble-post-quantum-package",
+        language="js",
+        pattern=r"require\s*\(\s*['\"]@noble/post-quantum(?:/[\w.\-]*)?['\"]\s*\)|from\s+['\"]@noble/post-quantum(?:/[\w.\-]*)?['\"]|[\"']@noble/post-quantum[\"']\s*:",
+        algorithm="ML-KEM/ML-DSA (@noble/post-quantum)",
+        category=Category.PQC_READY,
+        note="This depends on @noble/post-quantum, a from-scratch implementation of ML-KEM, ML-DSA, and SLH-DSA, so it is already using cryptography expected to resist attacks from a quantum computer.",
+    ),
     # --- SYMMETRIC_OK ---
     Rule(
         id="js-crypto-aes-cipher",

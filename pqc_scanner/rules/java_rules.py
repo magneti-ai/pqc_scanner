@@ -68,6 +68,22 @@ RULES: list[Rule] = [
         note="Requesting Kyber, Dilithium, Falcon, or SPHINCS+ from the BCPQC provider generates a post-quantum keypair whose security does not rely on problems that Shor's algorithm can solve, making this a future-proof choice.",
     ),
     Rule(
+        id="java-mlkem",
+        language="java",
+        pattern=r'KeyPairGenerator\.getInstance\(\s*"ML-KEM(?:-(?:512|768|1024))?"|KEM\.getInstance\(\s*"ML-KEM(?:-(?:512|768|1024))?"|KeyFactory\.getInstance\(\s*"ML-KEM(?:-(?:512|768|1024))?"',
+        algorithm="ML-KEM (JCA standard name)",
+        category=Category.PQC_READY,
+        note="ML-KEM is registered as a standard JCA algorithm name as of JDK 24 (JEP 496), a NIST-standardized post-quantum key encapsulation mechanism with no known efficient quantum attack - no third-party provider needed.",
+    ),
+    Rule(
+        id="java-mldsa",
+        language="java",
+        pattern=r'KeyPairGenerator\.getInstance\(\s*"ML-DSA(?:-(?:44|65|87))?"|Signature\.getInstance\(\s*"ML-DSA(?:-(?:44|65|87))?"',
+        algorithm="ML-DSA (JCA standard name)",
+        category=Category.PQC_READY,
+        note="ML-DSA is registered as a standard JCA algorithm name as of JDK 24 (JEP 497), a NIST-standardized post-quantum signature scheme with no known efficient quantum attack - no third-party provider needed.",
+    ),
+    Rule(
         id="java-aes-cipher",
         language="java",
         pattern=r'Cipher\.getInstance\(\s*"AES[^"]*"',

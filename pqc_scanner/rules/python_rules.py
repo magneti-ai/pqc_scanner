@@ -118,6 +118,22 @@ RULES: list[Rule] = [
         category=Category.PQC_READY,
         note="This code imports oqs (liboqs-python), a library of post-quantum algorithms, putting it ahead of the curve on quantum-resistant cryptography.",
     ),
+    Rule(
+        id="py-cryptography-mlkem",
+        language="python",
+        pattern=r"\bimport\s+mlkem\b|\bfrom\s+cryptography\.hazmat\.primitives\.asymmetric\s+import\s+[a-z, ]*mlkem\b|\bfrom\s+cryptography\.hazmat\.primitives\.asymmetric\.mlkem\s+import\b|\bMLKEM(?:512|768|1024)(?:PrivateKey|PublicKey)\b",
+        algorithm="ML-KEM (cryptography package)",
+        category=Category.PQC_READY,
+        note="This uses the cryptography package's native ML-KEM support (added in 47.0.0), a NIST-standardized post-quantum key encapsulation mechanism with no known efficient quantum attack.",
+    ),
+    Rule(
+        id="py-cryptography-mldsa",
+        language="python",
+        pattern=r"\bimport\s+mldsa\b|\bfrom\s+cryptography\.hazmat\.primitives\.asymmetric\s+import\s+[a-z, ]*mldsa\b|\bfrom\s+cryptography\.hazmat\.primitives\.asymmetric\.mldsa\s+import\b|\bMLDSA(?:44|65|87)(?:PrivateKey|PublicKey)\b",
+        algorithm="ML-DSA (cryptography package)",
+        category=Category.PQC_READY,
+        note="This uses the cryptography package's native ML-DSA support (added in 49.0.0), a NIST-standardized post-quantum signature scheme with no known efficient quantum attack.",
+    ),
     # --- SYMMETRIC_OK ---
     Rule(
         id="py-aes-usage",
