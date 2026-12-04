@@ -18,6 +18,14 @@ SUPPORTED_EXTENSIONS = {
     ".go": "go",
     ".java": "java",
     ".rs": "rust",
+    ".c": "c",
+    ".h": "c",
+    ".cpp": "c",
+    ".cc": "c",
+    ".cxx": "c",
+    ".hpp": "c",
+    ".hh": "c",
+    ".cs": "csharp",
 }
 
 IGNORED_DIRS = {
