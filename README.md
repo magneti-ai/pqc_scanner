@@ -82,16 +82,25 @@ Didn't want to publish numbers against toy fixtures, so here's the scanner point
 |---|---|---|---|---|---|---|---|
 | [golang/go](https://github.com/golang/go) | 139,778 | F | 24.8 | 288 | 95 | 69 | 178 |
 | [kubernetes/kubernetes](https://github.com/kubernetes/kubernetes) | 129,220 | F | 0.9 | 224 | 2 | 47 | 119 |
+| [elastic/elasticsearch](https://github.com/elastic/elasticsearch) | 78,945 | F | 0.0 | 15 | 0 | 1 | 15 |
+| [moby/moby](https://github.com/moby/moby) | 72,343 | F | 0.0 | 2 | 0 | 0 | 18 |
 | [ethereum/go-ethereum](https://github.com/ethereum/go-ethereum) | 51,494 | F | 0.0 | 93 | 0 | 20 | 53 |
+| [hashicorp/terraform](https://github.com/hashicorp/terraform) | 50,500 | F | 0.0 | 4 | 0 | 0 | 17 |
+| [curl/curl](https://github.com/curl/curl) | 43,819 | F | 0.0 | 2 | 0 | 0 | 7 |
 | [tailscale/tailscale](https://github.com/tailscale/tailscale) | 40,247 | F | 10.1 | 170 | 19 | 4 | 87 |
 | [hashicorp/vault](https://github.com/hashicorp/vault) | 36,595 | F | 2.7 | 430 | 12 | 18 | 108 |
+| [apache/kafka](https://github.com/apache/kafka) | 34,409 | F | 0.0 | 3 | 0 | 0 | 3 |
+| [openssl/openssl](https://github.com/openssl/openssl) | 31,626 | C | 71.8 | 57 | 145 | 110 | 66 |
 | [openjdk/jdk](https://github.com/openjdk/jdk) | 23,605 | F | 12.8 | 150 | 22 | 58 | 23 |
+| [postgres/postgres](https://github.com/postgres/postgres) | 23,072 | F | 0.0 | 1 | 0 | 11 | 6 |
+| [dotnet/runtime](https://github.com/dotnet/runtime) | 18,481 | F | 6.2 | 541 | 36 | 130 | 86 |
 | [paramiko/paramiko](https://github.com/paramiko/paramiko) | 9,924 | D | 36.4 | 7 | 4 | 4 | 0 |
 | [rustls/rustls](https://github.com/rustls/rustls) | 7,894 | A | 100.0 | 0 | 70 | 0 | 8 |
 | [pyca/cryptography](https://github.com/pyca/cryptography) | 7,871 | C | 57.5 | 244 | 330 | 154 | 652 |
 | [cosmos/cosmos-sdk](https://github.com/cosmos/cosmos-sdk) | 7,096 | F | 0.0 | 18 | 0 | 0 | 55 |
 | [signalapp/libsignal](https://github.com/signalapp/libsignal) | 6,208 | C | 61.1 | 7 | 11 | 12 | 230 |
 | [bitcoinjs/bitcoinjs-lib](https://github.com/bitcoinjs/bitcoinjs-lib) | 6,004 | N/A | - | 0 | 0 | 0 | 0 |
+| [openssh/openssh-portable](https://github.com/openssh/openssh-portable) | 4,132 | C | 57.1 | 9 | 12 | 1 | 13 |
 | [bcgit/bc-java](https://github.com/bcgit/bc-java) | 2,718 | B | 89.0 | 392 | 3176 | 74 | 15 |
 | [indutny/elliptic](https://github.com/indutny/elliptic) | 1,765 | N/A | - | 0 | 0 | 0 | 2 |
 | [cloudflare/circl](https://github.com/cloudflare/circl) | 1,762 | D | 26.7 | 66 | 24 | 8 | 32 |
@@ -100,15 +109,6 @@ Didn't want to publish numbers against toy fixtures, so here's the scanner point
 | [Yubico/java-webauthn-server](https://github.com/Yubico/java-webauthn-server) | 571 | D | 42.9 | 4 | 3 | 0 | 1 |
 | [paulmillr/noble-post-quantum](https://github.com/paulmillr/noble-post-quantum) | 380 | A | 100.0 | 0 | 26 | 0 | 0 |
 | [open-quantum-safe/liboqs-python](https://github.com/open-quantum-safe/liboqs-python) | 247 | A | 100.0 | 0 | 47 | 0 | 0 |
-| [elastic/elasticsearch](https://github.com/elastic/elasticsearch) | 78,945 | F | 0.0 | 15 | 0 | 1 | 15 |
-| [moby/moby](https://github.com/moby/moby) | 72,343 | F | 0.0 | 2 | 0 | 0 | 18 |
-| [hashicorp/terraform](https://github.com/hashicorp/terraform) | 50,500 | F | 0.0 | 4 | 0 | 0 | 17 |
-| [curl/curl](https://github.com/curl/curl) | 43,819 | F | 0.0 | 2 | 0 | 0 | 7 |
-| [apache/kafka](https://github.com/apache/kafka) | 34,409 | F | 0.0 | 3 | 0 | 0 | 3 |
-| [openssl/openssl](https://github.com/openssl/openssl) | 31,626 | C | 71.8 | 57 | 145 | 110 | 66 |
-| [postgres/postgres](https://github.com/postgres/postgres) | 23,072 | F | 0.0 | 1 | 0 | 11 | 6 |
-| [dotnet/runtime](https://github.com/dotnet/runtime) | 18,481 | F | 6.2 | 541 | 36 | 130 | 86 |
-| [openssh/openssh-portable](https://github.com/openssh/openssh-portable) | 4,132 | C | 57.1 | 9 | 12 | 1 | 13 |
 
 The headline hasn't changed from the first ten: Go's own standard library - 140k stars, what a sizable fraction of all backend infrastructure is written in - still comes back grade F. Kubernetes, built on that same standard library, scores 0.9. go-ethereum, bouncing on roughly half a trillion dollars of on-chain value, is a flat zero. Mass classical adoption is still the norm, not the exception. Most of the newest batch - elasticsearch, moby, terraform, curl, kafka, postgres - sit at or near zero for the same structural reason: they delegate their actual TLS/key-exchange work to a backend library or the runtime underneath them, rather than calling PQC-relevant APIs in their own source. A low score there says "this specific codebase's own code doesn't touch post-quantum crypto," not "this software can't support it."
 
