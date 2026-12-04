@@ -2,7 +2,7 @@
 
 Scans source code or a live host for cryptography that quantum computers will eventually break, and grades it.
 
-RSA, DSA, ECDSA, ECDH, and plain Diffie-Hellman all depend on factoring or discrete logs being hard. Shor's algorithm kills that assumption on a large enough quantum computer. Kyber (ML-KEM), Dilithium (ML-DSA), Falcon, and SPHINCS+ don't have this problem - they're built on math nobody knows how to speed up with a quantum computer. This tool tells you which camp your code is actually in.
+RSA, DSA, ECDSA, ECDH, and plain Diffie-Hellman all depend on factoring or discrete logs being hard. Shor's algorithm kills that assumption on a large enough quantum computer. Kyber (ML-KEM), Dilithium (ML-DSA), Falcon, and SPHINCS+ don't have this problem - they're built on math nobody knows how to speed up with a quantum computer. This tool tells you which camp your code is in.
 
 The target can be a local directory, a GitHub repo URL, or a live endpoint over SSH or WinRM - a VM, a bare-metal server, or a container, as long as it's reachable and you have credentials. Source scanning is regex over files, nothing fancier. That's on purpose - a real audit needs a human, but most codebases don't even have a rough number for "how much of our crypto is quantum-safe." This gets you that number in under a minute.
 
@@ -40,7 +40,7 @@ python3 -m venv .venv
 
 # the Windows equivalent, over WinRM - checks OpenSSL (if bundled), Schannel's
 # configured cipher suites, and Get-TlsEccCurve (where the post-quantum
-# hybrid groups Windows has shipped actually show up)
+# hybrid groups Windows has shipped show up)
 export WINRM_PASSWORD=...
 .venv/bin/pqc-scan winrm://user@host --i-am-authorized-to-scan-this-host
 ```
@@ -61,7 +61,7 @@ python3 -m http.server 8421 --directory .
 | `symmetric_ok` | Fine against quantum attacks in practice | AES, ChaCha20 |
 | `hash_info` | Informational only, not broken by Shor's algorithm | SHA-256, SHA-3, SHA-512 |
 
-The score is `100 * pqc_ready / (pqc_ready + classical_not_pq_safe)`. Only the two categories actually in tension get compared - a repo that's pure symmetric/hash crypto has nothing to migrate, so it gets `N/A` instead of a grade.
+The score is `100 * pqc_ready / (pqc_ready + classical_not_pq_safe)`. Only the two categories in tension get compared - a repo that's pure symmetric/hash crypto has nothing to migrate, so it gets `N/A` instead of a grade.
 
 | Grade | Score | What it means |
 |---|---|---|
@@ -114,7 +114,7 @@ Go's standard library scores F (24.8). Kubernetes, built on it, scores F (0.9). 
 
 ### Native post-quantum support across ecosystems
 
-A growing set of language ecosystems and libraries now ship ML-KEM/ML-DSA support directly in their standard library or default crypto provider, rather than through a separate third-party package. Detection rules account for this directly:
+Several language ecosystems now ship ML-KEM/ML-DSA support directly in their standard library or default crypto provider, instead of through a third-party package. Detection rules cover:
 
 - Go 1.24 added `crypto/mlkem` to the standard library, plus `X25519MLKEM768` as the default hybrid key exchange in `crypto/tls`.
 - JDK 24 registered `ML-KEM` and `ML-DSA` as standard JCA algorithm names (JEP 496/497).
@@ -123,7 +123,7 @@ A growing set of language ecosystems and libraries now ship ML-KEM/ML-DSA suppor
 - OpenSSL 3.5 added ML-KEM and ML-DSA as native, built-in `EVP_PKEY` types (`EVP_PKEY_ML_KEM_768`, algorithm name `"ML-KEM-768"`, and the ML-DSA equivalents).
 - OpenSSH's own `myproposal.h` and `kexgen.c` define `mlkem768x25519-sha256` and `sntrup761x25519-sha512` as the hybrid KEX algorithm names other SSH implementations advertise when they claim PQC support.
 
-With these rules in place, paramiko, Yubico's webauthn-server, pyca/cryptography, rustls, noble-post-quantum, openssl/openssl, and openssh/openssh-portable all score against their actual current API surface. libsignal is also detected, via its internal key-type enum `KeyType::MLKEM1024`, even though its underlying crate (`libcrux-ml-kem`) isn't referenced by name in any rule.
+These rules cover paramiko, Yubico's webauthn-server, pyca/cryptography, rustls, noble-post-quantum, openssl/openssl, and openssh/openssh-portable. libsignal is detected too, through its internal key-type enum `KeyType::MLKEM1024`, even though its actual crate (`libcrux-ml-kem`) isn't referenced by name in any rule.
 
 ### Reading specific results
 
