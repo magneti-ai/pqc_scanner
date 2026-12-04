@@ -22,8 +22,14 @@ from .models import Category, EndpointFinding, EndpointScanResult
 SSH_URL_PREFIX = "ssh://"
 
 # user@host[:port] - host may be a hostname, dotted IPv4, or bracketed IPv6.
+# The user part is restricted to a conservative username charset (letters,
+# digits, dot, underscore, hyphen) rather than merely "not @, /, whitespace":
+# a looser charset would let a target string like
+# "-oProxyCommand=...;id@victim.com" through, which `ssh`/`scp` would then
+# parse as an option rather than a username when it lands as a bare argv
+# token - i.e. local argument injection, not just a malformed username.
 _BARE_TARGET_RE = re.compile(
-    r"^(?:(?P<user>[^@/\s]+)@)?(?P<host>\[[0-9a-fA-F:]+\]|[A-Za-z0-9._-]+)(?::(?P<port>\d+))?$"
+    r"^(?:(?P<user>[A-Za-z0-9._-]+)@)?(?P<host>\[[0-9a-fA-F:]+\]|[A-Za-z0-9._-]+)(?::(?P<port>\d+))?$"
 )
 
 
@@ -101,6 +107,10 @@ def run_remote(
         f"ConnectTimeout={timeout}",
         "-p",
         str(port),
+        # Ends option parsing: even if `destination` somehow started with a
+        # "-" (defense in depth on top of _BARE_TARGET_RE's charset
+        # restriction), ssh cannot reinterpret it as a flag.
+        "--",
         destination,
         command,
     ]
@@ -121,7 +131,14 @@ def run_remote(
 
 
 @contextlib.contextmanager
-def mirror_source(host: str, remote_path: str, *, user: Optional[str] = None, port: int = 22):
+def mirror_source(
+    host: str,
+    remote_path: str,
+    *,
+    user: Optional[str] = None,
+    port: int = 22,
+    timeout: int = 120,
+):
     """Copy `remote_path` from the remote host into a local temporary
     directory and yield its Path, cleaning up automatically on exit.
 
@@ -131,6 +148,16 @@ def mirror_source(host: str, remote_path: str, *, user: Optional[str] = None, po
     rsync's incremental-sync behavior here - this is a one-shot mirror for
     a single scan, not a repeated sync - so the simpler, more-portable tool
     wins.
+
+    Note on trust: `remote_path` is scp'd recursively from a host this tool
+    is explicitly scanning, which may be misconfigured or compromised.
+    Legacy scp (pre-OpenSSH-9.0 default protocol) has had real filename-based
+    path-traversal CVEs (e.g. CVE-2019-6111); this function targets an
+    OpenSSH 9.0+ client, whose default SFTP-based transfer isn't vulnerable
+    to that class of bug. As a second layer, any symlink that ends up
+    pointing outside the destination tmpdir is stripped below, so a later
+    `scan_path()` walk over the mirrored tree can't follow it out of the
+    sandboxed directory.
 
     The mirrored tree is handed to the existing `scan_path()` engine
     unchanged by the caller; this function only does the copy."""
@@ -143,16 +170,32 @@ def mirror_source(host: str, remote_path: str, *, user: Optional[str] = None, po
             "BatchMode=yes",
             "-P",
             str(port),
+            "--",
             f"{destination}:{remote_path}",
             tmpdir,
         ]
         try:
-            subprocess.run(args, check=True, capture_output=True)
+            subprocess.run(args, check=True, capture_output=True, timeout=timeout)
+        except subprocess.TimeoutExpired as exc:
+            raise EndpointConnectionError(
+                f"Timed out mirroring {remote_path!r} from {destination}:{port} "
+                f"after {timeout}s"
+            ) from exc
         except subprocess.CalledProcessError as exc:
             stderr = exc.stderr.decode(errors="ignore") if exc.stderr else ""
             raise EndpointConnectionError(
                 f"Failed to mirror {remote_path!r} from {destination}:{port}: {stderr.strip()}"
             ) from exc
+
+        tmp_root = Path(tmpdir).resolve()
+        for entry in tmp_root.rglob("*"):
+            if entry.is_symlink():
+                target = entry.resolve(strict=False)
+                try:
+                    target.relative_to(tmp_root)
+                except ValueError:
+                    entry.unlink()
+
         yield Path(tmpdir)
 
 

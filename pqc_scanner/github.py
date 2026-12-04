@@ -20,7 +20,7 @@ def is_github_url(s: str) -> bool:
 
 
 @contextlib.contextmanager
-def cloned_repo(url: str):
+def cloned_repo(url: str, *, timeout: int = 300):
     """Shallow-clone `url` into a temporary directory and yield its Path.
 
     The temporary directory (and its contents) is removed automatically
@@ -28,10 +28,15 @@ def cloned_repo(url: str):
     with tempfile.TemporaryDirectory() as tmpdir:
         try:
             subprocess.run(
-                ["git", "clone", "--depth", "1", url, tmpdir],
+                ["git", "clone", "--depth", "1", "--", url, tmpdir],
                 check=True,
                 capture_output=True,
+                timeout=timeout,
             )
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(
+                f"Timed out cloning {url!r} after {timeout}s"
+            ) from exc
         except subprocess.CalledProcessError as exc:
             stderr = exc.stderr.decode(errors="ignore") if exc.stderr else ""
             raise RuntimeError(f"Failed to clone {url!r}: {stderr.strip()}") from exc
