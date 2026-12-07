@@ -35,6 +35,10 @@ Scanning a `winrm://` target needs the optional `winrm` extra (`pywinrm` and its
 # machine-readable output for scripting or CI
 .venv/bin/pqc-scan ./my-project --format json --out report.json
 
+# fail a CI job once the quantum-readiness score drops below a threshold;
+# the report is still written either way - this only adds an exit code
+.venv/bin/pqc-scan ./my-project --format json --out report.json --fail-under 70
+
 # probe a live host instead of source on disk - OpenSSL version, the SSH
 # server's negotiated KEX algorithms, and (optionally) TLS group negotiation.
 # Requires an explicit authorization flag - it refuses to connect without it.

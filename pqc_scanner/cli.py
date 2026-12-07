@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import html
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
 import click
 
+from . import __version__
 from .endpoint import (
     EndpointConnectionError,
     collect_endpoint_findings,
@@ -105,6 +107,20 @@ _ENDPOINT_CATEGORY_RANK = {category: i for i, category in enumerate(_ENDPOINT_CA
         "endpoint checks. Only used when TARGET is a remote ssh:// endpoint."
     ),
 )
+@click.option(
+    "--fail-under",
+    "fail_under",
+    type=float,
+    default=None,
+    help=(
+        "Exit with a nonzero status if the quantum-readiness score falls "
+        "below this threshold (0-100). The report is still rendered/written "
+        "either way - this only adds an exit-code gate on top, for wiring "
+        "pqc-scan into a CI pipeline. A scan with no relevant crypto at all "
+        "(score N/A) never fails this gate. Omit to always exit 0 "
+        "regardless of score."
+    ),
+)
 def main(
     target: str,
     fmt: str,
@@ -113,6 +129,7 @@ def main(
     tls_ports: tuple[int, ...],
     password: Optional[str],
     remote_path: Optional[str],
+    fail_under: Optional[float],
 ) -> None:
     """Scan TARGET (a local path, GitHub URL, or ssh://user@host /
     winrm://user@host endpoint) for cryptography that will not survive a
@@ -171,6 +188,7 @@ def main(
                     terminal_report.render(source_result)
             except ImportError:
                 _fallback_terminal_endpoint(endpoint_result)
+            _apply_fail_under(endpoint_result.score, fail_under)
             return
 
         if out is None:
@@ -195,14 +213,16 @@ def main(
                     source_content = _fallback_html(source_result)
                 source_out.write_text(source_content, encoding="utf-8")
                 click.echo(f"Wrote mirrored-source HTML report to {source_out}")
+            _apply_fail_under(endpoint_result.score, fail_under)
             return
 
         if fmt == "json":
-            payload = _endpoint_json_payload(endpoint_result)
+            payload = _endpoint_json_payload(endpoint_result, target)
             if source_result is not None:
-                payload["source_scan"] = _json_payload(source_result)
+                payload["source_scan"] = _json_payload(source_result, remote_path)
             out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
             click.echo(f"Wrote JSON report to {out}")
+            _apply_fail_under(endpoint_result.score, fail_under)
             return
         return
 
@@ -219,6 +239,7 @@ def main(
             terminal_report.render(result)
         except ImportError:
             _fallback_terminal(result)
+        _apply_fail_under(result.score, fail_under)
         return
 
     if out is None:
@@ -233,13 +254,32 @@ def main(
             content = _fallback_html(result)
         out.write_text(content, encoding="utf-8")
         click.echo(f"Wrote HTML report to {out}")
+        _apply_fail_under(result.score, fail_under)
         return
 
     if fmt == "json":
-        content = _render_json(result)
+        content = _render_json(result, target)
         out.write_text(content, encoding="utf-8")
         click.echo(f"Wrote JSON report to {out}")
+        _apply_fail_under(result.score, fail_under)
         return
+
+
+def _apply_fail_under(score: Optional[float], fail_under: Optional[float]) -> None:
+    """Exit the process with status 1 if `score` is below `fail_under` -
+    the opt-in `--fail-under` CI gate. Called after the report has already
+    been rendered/written, so the gate only ever adds an exit code on top;
+    it never suppresses output. A `None` threshold (the flag wasn't passed)
+    or a `None` score (nothing relevant found, grade N/A) always passes -
+    there's nothing to gate on in either case."""
+    if fail_under is None or score is None:
+        return
+    if score < fail_under:
+        click.echo(
+            f"pqc-scan: score {score:.1f} is below --fail-under {fail_under:.1f}",
+            err=True,
+        )
+        raise SystemExit(1)
 
 
 def _fallback_terminal(result) -> None:
@@ -308,12 +348,26 @@ def _fallback_html_endpoint(result) -> str:
     return "\n".join(lines)
 
 
-def _endpoint_json_payload(result) -> dict:
+def _run_metadata(target: Optional[str]) -> dict:
+    """Metadata stamped onto every JSON report so two reports from
+    different runs/machines/pqc-scan versions are never silently treated as
+    directly-comparable CI-trend data points - the JSON format is marketed
+    for exactly that scripting/CI use case, and until this there was
+    nothing in the payload to tell them apart."""
+    return {
+        "tool_version": __version__,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "target": target,
+    }
+
+
+def _endpoint_json_payload(result, target: Optional[str] = None) -> dict:
     findings = sorted(
         result.findings,
         key=lambda f: (_ENDPOINT_CATEGORY_RANK.get(f.category, len(_ENDPOINT_CATEGORY_ORDER)), f.source),
     )
     return {
+        **_run_metadata(target),
         "host": result.host,
         "score": result.score,
         "grade": result.grade,
@@ -333,7 +387,7 @@ def _endpoint_json_payload(result) -> dict:
     }
 
 
-def _json_payload(result) -> dict:
+def _json_payload(result, target: Optional[str] = None) -> dict:
     def _display_path(f) -> str:
         # Relativize to the scan root, same as terminal.py/html.py do - the
         # absolute local path (which can embed a username or internal
@@ -351,6 +405,7 @@ def _json_payload(result) -> dict:
         key=lambda f: (_CATEGORY_RANK.get(f.category, len(_CATEGORY_ORDER)), _display_path(f), f.line),
     )
     return {
+        **_run_metadata(target),
         "score": result.score,
         "grade": result.grade,
         "findings": [
@@ -375,8 +430,8 @@ def _json_payload(result) -> dict:
     }
 
 
-def _render_json(result) -> str:
-    return json.dumps(_json_payload(result), indent=2)
+def _render_json(result, target: Optional[str] = None) -> str:
+    return json.dumps(_json_payload(result, target), indent=2)
 
 
 if __name__ == "__main__":

@@ -15,3 +15,9 @@ from .rules import (  # noqa: F401
     csharp_rules,
     terraform_rules,
 )
+
+# Kept in step with pyproject.toml's [project].version by hand - stamped
+# into every JSON report (cli.py's _json_payload/_endpoint_json_payload) so
+# two reports from different pqc-scan versions are never mistaken for
+# directly comparable CI-trend data points.
+__version__ = "0.1.0"
