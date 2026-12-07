@@ -26,6 +26,7 @@ SUPPORTED_EXTENSIONS = {
     ".hpp": "c",
     ".hh": "c",
     ".cs": "csharp",
+    ".tf": "terraform",
 }
 
 IGNORED_DIRS = {

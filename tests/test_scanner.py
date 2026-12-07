@@ -5,22 +5,22 @@ from pqc_scanner.models import Category
 from pqc_scanner.scanner import scan_path
 
 FIXTURES = Path(__file__).parent / "fixtures"
-LANGUAGE_DIRS = ["python", "js", "go", "java", "rust", "c", "csharp"]
+LANGUAGE_DIRS = ["python", "js", "go", "java", "rust", "c", "csharp", "terraform"]
 
 
 def test_fixtures_total_counts():
     result = scan_path(FIXTURES)
     counts = result.counts
-    assert counts[Category.CLASSICAL_NOT_PQ_SAFE] == 8
-    assert counts[Category.PQC_READY] == 9
+    assert counts[Category.CLASSICAL_NOT_PQ_SAFE] == 9
+    assert counts[Category.PQC_READY] == 10
     assert counts[Category.SYMMETRIC_OK] == 11
     assert counts[Category.HASH_INFO] == 12
-    assert len(result.findings) == 40
+    assert len(result.findings) == 42
 
 
 def test_fixtures_score_and_grade():
     result = scan_path(FIXTURES)
-    assert result.score == 52.9
+    assert result.score == 52.6
     assert result.grade == "C"
 
 
