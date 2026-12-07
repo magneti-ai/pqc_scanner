@@ -6,8 +6,13 @@ requires-python = ">=3.10"
 dependencies = [
     "rich>=13.7.0",
     "click>=8.1.0",
-    "pywinrm>=0.4.3",
 ]
+
+[project.optional-dependencies]
+# Only needed to actually run a winrm:// scan (live Windows endpoint). Target
+# parsing (is_winrm_target/parse_winrm_target) needs none of this - see the
+# lazy import in pqc_scanner/endpoint_winrm.py.
+winrm = ["pywinrm>=0.4.3"]
 
 [project.scripts]
 pqc-scan = "pqc_scanner.cli:main"

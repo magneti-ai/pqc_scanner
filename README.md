@@ -14,6 +14,12 @@ python3 -m venv .venv
 .venv/bin/pip install -e .
 ```
 
+Scanning a `winrm://` target needs the optional `winrm` extra (`pywinrm` and its dependencies, only pulled in if you actually probe a Windows endpoint):
+
+```bash
+.venv/bin/pip install -e ".[winrm]"
+```
+
 ## Use
 
 ```bash
