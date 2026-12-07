@@ -116,6 +116,68 @@ class EndpointFinding:
     rule_id: str
 
 
+# remediation_for() below answers "what do I migrate this to?" for a
+# classical finding - the one thing the per-rule `note` field never says.
+# It's a keyword classifier over the finding's own `algorithm`/`note` text
+# rather than a structured lookup, because no rule file tags a classical
+# algorithm with how it's used (signing vs. key exchange) - that
+# information, when it exists at all, is only present as incidental words
+# in those two free-text fields (e.g. "RSASSA", "OAEP", "sign"). That makes
+# this inherently a best-effort heuristic, not an authoritative mapping: an
+# algorithm name that could plausibly be either (bare "RSA" with no other
+# signal) gets a combined answer instead of a guess. Order matters - each
+# tuple is checked in sequence and the first match wins, so more specific
+# keyword sets (ECDSA, Ed25519) must come before the more generic ones they
+# could otherwise be shadowed by (bare "DSA").
+_REMEDIATION_RULES: tuple[tuple[frozenset, str], ...] = (
+    (
+        frozenset({"ecdh", "x25519", "x448", "diffie-hellman", "diffiehellman", "dhe"}),
+        "Replace with ML-KEM (Kyber) for key establishment.",
+    ),
+    (
+        frozenset({"ecdsa", "ed25519", "ed448", "eddsa"}),
+        "Replace with ML-DSA (Dilithium) or SLH-DSA (SPHINCS+) for signing.",
+    ),
+    (
+        frozenset({"dsa"}),
+        "Replace with ML-DSA (Dilithium).",
+    ),
+    (
+        frozenset({"rsassa", "pss", "signature", "signing"}),
+        "Replace with ML-DSA (Dilithium) for signing.",
+    ),
+    (
+        frozenset({"rsaes", "oaep", "encrypt", "decrypt", "wrap", "unwrap"}),
+        "Replace with ML-KEM (Kyber) for key establishment.",
+    ),
+    (
+        frozenset({"rsa"}),
+        "Replace with ML-DSA for signing or ML-KEM for key exchange, depending "
+        "on how this key is used.",
+    ),
+)
+
+_FALLBACK_REMEDIATION = (
+    "Replace with a NIST-standardized post-quantum algorithm (ML-KEM for key "
+    "exchange, ML-DSA or SLH-DSA for signing), chosen by how this algorithm "
+    "is used here."
+)
+
+
+def remediation_for(finding) -> Optional[str]:
+    """Best-effort "migrate to..." recommendation for a Finding or
+    EndpointFinding. None for anything that isn't
+    Category.CLASSICAL_NOT_PQ_SAFE - PQC-ready, symmetric, hash, and info
+    findings have nothing to migrate to."""
+    if finding.category != Category.CLASSICAL_NOT_PQ_SAFE:
+        return None
+    haystack = f"{finding.algorithm} {finding.note}".lower()
+    for keywords, text in _REMEDIATION_RULES:
+        if any(keyword in haystack for keyword in keywords):
+            return text
+    return _FALLBACK_REMEDIATION
+
+
 @dataclass
 class EndpointScanResult:
     host: str
