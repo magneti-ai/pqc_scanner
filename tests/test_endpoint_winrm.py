@@ -1,3 +1,4 @@
+import builtins
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -67,7 +68,44 @@ def test_parse_winrm_target_rejects_injection_shaped_username():
         parse_winrm_target("winrm://-oProxyCommand=evil@host.example.com")
 
 
+def test_target_parsing_and_module_import_work_without_the_winrm_extra_installed():
+    # `winrm` (the `pqc-scan[winrm]` extra) must not be a module-level import
+    # in pqc_scanner.endpoint_winrm - that would force everyone who only
+    # scans local dirs/GitHub repos/ssh:// targets to install it too.
+    # pqc_scanner.endpoint_winrm is already imported (it has no winrm import
+    # of its own at module level, by construction), so merely reaching this
+    # test proves that half; this additionally fakes 'winrm' being
+    # unimportable and confirms target parsing still works and that actually
+    # trying to talk to a host fails with a plain ImportError, without
+    # reloading the module (a reload would leave a second module object
+    # around and break other tests' `patch("pqc_scanner.endpoint_winrm....")`
+    # targeting, since those resolve against whatever object is currently in
+    # sys.modules).
+    real_import = builtins.__import__
+
+    def fake_import(name, *args, **kwargs):
+        if name == "winrm" or name.startswith("winrm."):
+            raise ImportError(f"No module named {name!r}")
+        return real_import(name, *args, **kwargs)
+
+    with patch("builtins.__import__", side_effect=fake_import):
+        assert is_winrm_target("winrm://user@host.example.com")
+        assert parse_winrm_target("winrm://host.example.com") == (
+            None,
+            "host.example.com",
+            5986,
+        )
+        with pytest.raises(ImportError):
+            run_remote_powershell("host.example.com", "echo hi", password="s3cret")
+
+
 # --- run_remote_powershell ---
+#
+# `winrm.Session` is patched on the real `winrm` module (not
+# `pqc_scanner.endpoint_winrm.winrm`) because the import is now deferred to
+# inside run_remote_powershell - there is no module-level `winrm` attribute
+# on pqc_scanner.endpoint_winrm to patch. The lazy `import winrm` inside the
+# function re-binds the same (already-patched) module object from sys.modules.
 
 
 def _session_with_result(stdout=b"", stderr=b"", status_code=0):
@@ -78,7 +116,7 @@ def _session_with_result(stdout=b"", stderr=b"", status_code=0):
 
 def test_run_remote_powershell_success_strips_and_decodes_stdout():
     session = _session_with_result(stdout=b"  hello \n")
-    with patch("pqc_scanner.endpoint_winrm.winrm.Session", return_value=session) as mock_session_cls:
+    with patch("winrm.Session", return_value=session) as mock_session_cls:
         output = run_remote_powershell(
             "host.example.com", "echo hello", user="deploy", password="s3cret", port=5986
         )
@@ -91,7 +129,7 @@ def test_run_remote_powershell_success_strips_and_decodes_stdout():
 def test_run_remote_powershell_reads_password_from_env_var(monkeypatch):
     monkeypatch.setenv("WINRM_PASSWORD", "env-secret")
     session = _session_with_result(stdout=b"ok")
-    with patch("pqc_scanner.endpoint_winrm.winrm.Session", return_value=session) as mock_session_cls:
+    with patch("winrm.Session", return_value=session) as mock_session_cls:
         run_remote_powershell("host.example.com", "echo ok")
     assert mock_session_cls.call_args.kwargs["auth"][1] == "env-secret"
 
@@ -104,7 +142,7 @@ def test_run_remote_powershell_raises_when_no_password_available(monkeypatch):
 
 def test_run_remote_powershell_nonzero_status_raises_with_stderr():
     session = _session_with_result(stderr=b"Access is denied.", status_code=1)
-    with patch("pqc_scanner.endpoint_winrm.winrm.Session", return_value=session):
+    with patch("winrm.Session", return_value=session):
         with pytest.raises(WinRMConnectionError, match="Access is denied"):
             run_remote_powershell("host.example.com", "whoami", password="s3cret")
 
@@ -112,7 +150,7 @@ def test_run_remote_powershell_nonzero_status_raises_with_stderr():
 def test_run_remote_powershell_transport_exception_raises_connection_error():
     session = MagicMock()
     session.run_ps.side_effect = Exception("connection refused")
-    with patch("pqc_scanner.endpoint_winrm.winrm.Session", return_value=session):
+    with patch("winrm.Session", return_value=session):
         with pytest.raises(WinRMConnectionError, match="connection refused"):
             run_remote_powershell("host.example.com", "whoami", password="s3cret")
 
@@ -124,7 +162,7 @@ def test_run_remote_powershell_redacts_password_from_transport_exception():
     # EndpointScanResult.errors, which gets written into shareable reports.
     session = MagicMock()
     session.run_ps.side_effect = Exception("auth failed for user with password s3cr3t-pw!")
-    with patch("pqc_scanner.endpoint_winrm.winrm.Session", return_value=session):
+    with patch("winrm.Session", return_value=session):
         with pytest.raises(WinRMConnectionError) as exc_info:
             run_remote_powershell("host.example.com", "whoami", password="s3cr3t-pw!")
     assert "s3cr3t-pw!" not in str(exc_info.value)
@@ -133,7 +171,7 @@ def test_run_remote_powershell_redacts_password_from_transport_exception():
 
 def test_run_remote_powershell_redacts_password_from_nonzero_status_stderr():
     session = _session_with_result(stderr=b"Access denied for password s3cr3t-pw!", status_code=1)
-    with patch("pqc_scanner.endpoint_winrm.winrm.Session", return_value=session):
+    with patch("winrm.Session", return_value=session):
         with pytest.raises(WinRMConnectionError) as exc_info:
             run_remote_powershell("host.example.com", "whoami", password="s3cr3t-pw!")
     assert "s3cr3t-pw!" not in str(exc_info.value)

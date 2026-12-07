@@ -155,6 +155,11 @@ def main(
                 )
             except WinRMConnectionError as exc:
                 raise click.ClickException(str(exc)) from exc
+            except ImportError as exc:
+                raise click.ClickException(
+                    "WinRM scanning requires the optional 'winrm' extra. Install it with: "
+                    "pip install 'pqc-scan[winrm]'"
+                ) from exc
 
         if fmt == "terminal":
             try:

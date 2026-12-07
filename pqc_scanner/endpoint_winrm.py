@@ -17,14 +17,19 @@ This module assumes the caller has already confirmed the user is authorized
 to connect to and probe the target host - nothing in here enforces that;
 `run_remote_powershell` will happily connect to whatever host/user/password
 it is given.
+
+`pywinrm` itself is an optional dependency (the `winrm` extra, since most
+scans - local dir, GitHub repo, ssh:// - never touch it): `import winrm` is
+deferred to inside `run_remote_powershell`, the only function in this module
+that talks to it, so `is_winrm_target`/`parse_winrm_target` (pure regex) and
+importing this module at all keep working with no extra installed, and the
+ImportError only surfaces for someone actually attempting a WinRM scan.
 """
 from __future__ import annotations
 
 import os
 import re
 from typing import Optional
-
-import winrm
 
 from .models import Category, EndpointFinding, EndpointScanResult
 
@@ -133,7 +138,14 @@ def run_remote_powershell(
     WinRM/transport failure, or on a nonzero PowerShell exit - in each case
     with the captured stderr/exception detail attached.
 
-    Returns decoded, stripped stdout."""
+    Returns decoded, stripped stdout.
+
+    Raises ImportError if the optional `winrm` extra (`pip install
+    "pqc-scan[winrm]"`) isn't installed - deferred to here rather than a
+    module-level import so every other function in this module (target
+    parsing in particular) works without it."""
+    import winrm
+
     resolved_password = password if password is not None else os.environ.get("WINRM_PASSWORD")
     if resolved_password is None:
         raise WinRMConnectionError(
