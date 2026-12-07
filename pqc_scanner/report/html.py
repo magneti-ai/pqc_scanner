@@ -2,9 +2,15 @@
 nothing from this package besides pqc_scanner.models, per the package
 contract in __init__.py.
 
-Visual identity (fonts, CSS custom properties, light/dark handling) is
-deliberately kept in lockstep with blog/computing-on-ciphertext.html so the
-scanner's report reads as the same product line as that post."""
+Visual identity (CSS custom properties, light/dark handling) is deliberately
+kept in lockstep with blog/computing-on-ciphertext.html so the scanner's
+report reads as the same product line as that post - except for fonts: this
+report is marketed as "standalone," and a report reviewed offline, in an
+air-gapped environment, or behind a proxy that blocks Google domains would
+otherwise silently lose its typography. So the --font-* custom properties
+below use only OS-native font stacks, never a web font pulled from a CDN,
+even though that means they don't pixel-match the blog post's Google Fonts
+choices."""
 from __future__ import annotations
 
 import html as _html
@@ -79,9 +85,9 @@ _CSS = """
   --good: #2E7D46;
   --warn: #B45309;
   --bad: #C23B22;
-  --font-display: 'Space Grotesk', sans-serif;
-  --font-body: 'Inter', sans-serif;
-  --font-mono: 'IBM Plex Mono', monospace;
+  --font-display: -apple-system, "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+  --font-body: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Segoe UI Mono", Consolas, "Liberation Mono", monospace;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -523,7 +529,6 @@ def render(result: ScanResult, repo_name: str = "") -> str:
 <style>
 {_CSS}
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 </head>
 <body>
 <div class="page">
@@ -701,7 +706,6 @@ def render_endpoint(result: EndpointScanResult) -> str:
 <style>
 {_CSS}
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 </head>
 <body>
 <div class="page">

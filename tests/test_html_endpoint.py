@@ -139,3 +139,17 @@ def test_render_endpoint_returns_a_complete_standalone_document():
     assert out.startswith("<!doctype html>")
     assert "</html>" in out
     assert "<style>" in out
+
+
+def test_render_endpoint_has_no_external_network_dependency():
+    # The report is marketed as "standalone" - opened offline, air-gapped,
+    # or behind a proxy that blocks third-party domains, it must still look
+    # right. A CDN font (or any other external http(s) resource) would
+    # silently degrade in exactly those environments, so lock in that none
+    # exists rather than relying on someone noticing a stray <link> later.
+    result = EndpointScanResult(host="doc-check.example.com", findings=[])
+    out = render_endpoint(result)
+
+    assert "fonts.googleapis.com" not in out
+    assert "http://" not in out
+    assert "https://" not in out
