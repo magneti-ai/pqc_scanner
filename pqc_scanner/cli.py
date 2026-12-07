@@ -24,7 +24,7 @@ from .endpoint_winrm import (
     parse_winrm_target,
 )
 from .github import cloned_repo, is_github_url
-from .models import Category
+from .models import Category, remediation_for
 from .scanner import scan_path
 
 DEFAULT_OUT = {
@@ -379,6 +379,7 @@ def _endpoint_json_payload(result, target: Optional[str] = None) -> dict:
                 "algorithm": f.algorithm,
                 "category": f.category.value,
                 "note": f.note,
+                "remediation": remediation_for(f),
                 "rule_id": f.rule_id,
             }
             for f in findings
@@ -417,6 +418,7 @@ def _json_payload(result, target: Optional[str] = None) -> dict:
                 "algorithm": f.algorithm,
                 "category": f.category.value,
                 "note": f.note,
+                "remediation": remediation_for(f),
                 "rule_id": f.rule_id,
             }
             for f in findings

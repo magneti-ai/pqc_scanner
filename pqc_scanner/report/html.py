@@ -10,7 +10,14 @@ from __future__ import annotations
 import html as _html
 from pathlib import Path
 
-from pqc_scanner.models import Category, EndpointFinding, EndpointScanResult, Finding, ScanResult
+from pqc_scanner.models import (
+    Category,
+    EndpointFinding,
+    EndpointScanResult,
+    Finding,
+    ScanResult,
+    remediation_for,
+)
 
 # Category order: CLASSICAL_NOT_PQ_SAFE leads every grouping, because the
 # whole point of this report is to put those findings in front of the reader
@@ -269,6 +276,12 @@ h2 {
   font-weight: 500;
 }
 .f-note { color: var(--fg-muted); font-size: 13.5px; line-height: 1.45; }
+.f-remediation {
+  display: block;
+  margin-top: 6px;
+  color: var(--accent);
+  font-weight: 500;
+}
 .f-snippet {
   display: block;
   margin-top: 6px;
@@ -379,6 +392,16 @@ def _truncate(text: str, limit: int) -> str:
     return text[: limit - 1].rstrip() + "…"
 
 
+def _remediation_html(finding) -> str:
+    """Rendered "migrate to..." line for a Finding/EndpointFinding, or "" if
+    remediation_for() has nothing to say (anything that isn't a classical
+    finding)."""
+    text = remediation_for(finding)
+    if not text:
+        return ""
+    return f'<span class="f-remediation">→ Migrate: {_esc(text)}</span>'
+
+
 def _hero_html(result: ScanResult) -> str:
     grade = result.grade
     score = result.score
@@ -420,11 +443,12 @@ def _finding_row_html(finding: Finding, root: "Path | None" = None) -> str:
     snippet_html = ""
     if snippet.strip():
         snippet_html = f'<span class="f-snippet">{_esc(_truncate(snippet.strip(), _SNIPPET_MAX))}</span>'
+    remediation_html = _remediation_html(finding)
     return f"""    <div class="finding-row {css_class}">
       <div class="f-file">{file_display}<span class="line">:{finding.line}</span></div>
       <div class="f-lang">{_esc(finding.language)}</div>
       <div class="f-algo">{_esc(finding.algorithm)}</div>
-      <div class="f-note">{_esc(finding.note)}{snippet_html}</div>
+      <div class="f-note">{_esc(finding.note)}{remediation_html}{snippet_html}</div>
     </div>
 """
 
@@ -611,12 +635,13 @@ def _endpoint_errors_html(result: EndpointScanResult) -> str:
 def _endpoint_finding_row_html(finding: EndpointFinding) -> str:
     css_class = _ENDPOINT_CATEGORY_CSS_CLASS.get(finding.category, "neutral")
     port_display = str(finding.port) if finding.port is not None else "-"
+    remediation_html = _remediation_html(finding)
     return f"""    <div class="finding-row endpoint {css_class}">
       <div class="f-source">{_esc(finding.source)}</div>
       <div class="f-port">{_esc(port_display)}</div>
       <div class="f-algo">{_esc(finding.algorithm)}</div>
       <div class="f-category"><span class="chip {css_class}">{_esc(_ENDPOINT_CATEGORY_LABEL[finding.category])}</span></div>
-      <div class="f-note">{_esc(finding.note)}</div>
+      <div class="f-note">{_esc(finding.note)}{remediation_html}</div>
     </div>
 """
 
