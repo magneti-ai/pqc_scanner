@@ -73,6 +73,18 @@ def _grade(score: Optional[float]) -> str:
 class ScanResult:
     findings: list[Finding] = field(default_factory=list)
     root: Optional[Path] = None
+    # Files skipped outright for being over scanner.py's MAX_FILE_SIZE_BYTES
+    # cap (minified bundles, generated data files with a source extension,
+    # ...) - these produce no Findings at all, so without this count a scan
+    # that silently skipped a huge file would look identical to one that
+    # read it and found nothing.
+    skipped_large_files: int = 0
+    # Matches suppressed by scanner.py's per-(file, rule) cap once a single
+    # rule has already produced MAX_FINDINGS_PER_RULE_PER_FILE findings from
+    # one file (a templated/loop-generated file calling the same risky API
+    # hundreds of times) - counted so the report can say "there's more here
+    # than what's listed" instead of just truncating silently.
+    truncated_findings: int = 0
 
     @property
     def counts(self) -> dict[Category, int]:

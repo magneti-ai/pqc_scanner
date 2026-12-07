@@ -2,6 +2,8 @@
 package besides pqc_scanner.models, per the package contract in __init__.py."""
 from __future__ import annotations
 
+from typing import Optional
+
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
@@ -72,6 +74,28 @@ def render(result: ScanResult) -> None:
     table = _findings_table(result)
     if table is not None:
         console.print(table)
+    note = _truncation_note(result)
+    if note is not None:
+        console.print()
+        console.print(note)
+
+
+def _truncation_note(result: ScanResult) -> Optional[Text]:
+    """A dim one-liner saying the report is incomplete, when it is - either
+    because a file was too large to scan at all (skipped_large_files) or a
+    single rule hit its per-file cap and stopped adding more near-duplicate
+    rows (truncated_findings). Returns None when both are zero so callers
+    can skip printing anything."""
+    parts = []
+    if result.skipped_large_files:
+        n = result.skipped_large_files
+        parts.append(f"skipped {n} file{'s' if n != 1 else ''} over 2MB")
+    if result.truncated_findings:
+        n = result.truncated_findings
+        parts.append(f"suppressed {n} duplicate finding{'s' if n != 1 else ''} from highly repetitive files")
+    if not parts:
+        return None
+    return Text("Note: " + "; ".join(parts) + ".", style="dim")
 
 
 def _summary_panel(result: ScanResult) -> Panel:
