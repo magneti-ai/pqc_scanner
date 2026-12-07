@@ -350,6 +350,14 @@ RULES: list[Rule] = [
         category=Category.CLASSICAL_NOT_PQ_SAFE,
         note="Selecting an RSA, ECDSA, or EdDSA algorithm for libjwt's JWT signing commits the token to a classical, Shor-breakable signature no matter how the underlying key was generated.",
     ),
+    Rule(
+        id="c-openssl-native-slhdsa",
+        language="c",
+        pattern=r'\bEVP_PKEY_SLH_DSA(?:_\w+)?\b|"SLH-DSA(?:-(?:SHA2|SHAKE)-(?:128|192|256)[sf])?"',
+        algorithm="SLH-DSA (OpenSSL 3.5+ native EVP_PKEY type)",
+        category=Category.PQC_READY,
+        note="OpenSSL 3.5 added SLH-DSA (standardized from SPHINCS+, NIST FIPS 205) as a built-in EVP_PKEY type, a hash-based post-quantum signature scheme with no known efficient quantum attack.",
+    ),
 ]
 
 register(RULES)

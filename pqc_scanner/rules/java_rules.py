@@ -187,5 +187,13 @@ RULES: list[Rule] = [
         category=Category.CLASSICAL_NOT_PQ_SAFE,
         note="A Cloud KMS key version using an RSA or EC algorithm is still classical key material, and Shor's algorithm breaks it the same way regardless of the HSM protecting it.",
     ),
+    Rule(
+        id="java-bc-additional-pqc",
+        language="java",
+        pattern=r'KeyPairGenerator\.getInstance\(\s*"(?:HQC|CMCE|McEliece)"\s*,\s*"BCPQC"',
+        algorithm="HQC/Classic McEliece (BCPQC)",
+        category=Category.PQC_READY,
+        note="HQC and Classic McEliece are NIST-selected/NIST-adjacent post-quantum KEMs with different hardness assumptions than lattice-based ML-KEM, so requesting either from the BCPQC provider is already using quantum-resistant cryptography.",
+    ),
 ]
 register(RULES)
