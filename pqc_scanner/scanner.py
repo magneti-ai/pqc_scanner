@@ -51,11 +51,28 @@ def _iter_source_files(root: Path):
     `~/code/build-tool` would match "build" in an ancestor directory above
     root and silently skip every file in the entire scan (0 findings,
     grade N/A, no warning)."""
+    root_resolved = root.resolve()
     for path in root.rglob("*"):
         if not path.is_file():
             continue
         rel_dir_parts = path.relative_to(root).parts[:-1]
         if any(part in IGNORED_DIRS for part in rel_dir_parts):
+            continue
+        # A symlink - the file itself, or any directory above it under
+        # root - can resolve to a path outside root (e.g. a cloned repo
+        # shipping a symlink to /etc/passwd or a sibling checkout).
+        # Following it would read and report on a file never meant to be
+        # part of this scan, leaking its path and a content snippet into
+        # the report. Skip anything whose resolved path escapes root - the
+        # same guard endpoint.py's mirror_source() already applies to
+        # SSH-mirrored trees.
+        try:
+            resolved = path.resolve()
+        except OSError:
+            continue
+        try:
+            resolved.relative_to(root_resolved)
+        except ValueError:
             continue
         language = SUPPORTED_EXTENSIONS.get(path.suffix)
         if language is None:

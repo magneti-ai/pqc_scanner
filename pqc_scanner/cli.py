@@ -129,6 +129,12 @@ def main(
                 "you're authorized to scan this host."
             )
 
+        if remote_path and not is_ssh_target(target):
+            raise click.UsageError(
+                "--remote-path only applies to ssh:// targets, not "
+                "winrm:// ones; drop the flag or switch TARGET to ssh://."
+            )
+
         source_result = None
         if is_ssh_target(target):
             user, host, port = parse_ssh_target(target)
@@ -320,10 +326,6 @@ def _endpoint_json_payload(result) -> dict:
         ],
         "errors": result.errors,
     }
-
-
-def _render_endpoint_json(result) -> str:
-    return json.dumps(_endpoint_json_payload(result), indent=2)
 
 
 def _json_payload(result) -> dict:
