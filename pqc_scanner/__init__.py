@@ -13,4 +13,5 @@ from .rules import (  # noqa: F401
     rust_rules,
     c_rules,
     csharp_rules,
+    terraform_rules,
 )
