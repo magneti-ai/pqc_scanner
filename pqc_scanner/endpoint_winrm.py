@@ -33,9 +33,16 @@ WINRM_URL_PREFIX = "winrm://"
 # user@host[:port] - host may be a hostname, dotted IPv4, or bracketed IPv6.
 # Same shape as endpoint.py's _BARE_TARGET_RE, duplicated here rather than
 # imported so this module stays self-contained and doesn't reach into
-# endpoint.py's internals.
+# endpoint.py's internals. The user charset also matches endpoint.py's:
+# restricted to letters/digits/dot/underscore/hyphen rather than merely
+# "not @, /, whitespace". This module never shells out (pywinrm talks
+# WS-Management/SOAP over HTTP, not argv), so the argument-injection this
+# guarded against in endpoint.py doesn't apply here today - but keeping the
+# same restricted charset avoids an unexplained asymmetry with the module
+# this one is explicitly modeled on, and means a future refactor that *did*
+# shell out wouldn't silently reintroduce that class of bug.
 _BARE_TARGET_RE = re.compile(
-    r"^(?:(?P<user>[^@/\s]+)@)?(?P<host>\[[0-9a-fA-F:]+\]|[A-Za-z0-9._-]+)(?::(?P<port>\d+))?$"
+    r"^(?:(?P<user>[A-Za-z0-9._-]+)@)?(?P<host>\[[0-9a-fA-F:]+\]|[A-Za-z0-9._-]+)(?::(?P<port>\d+))?$"
 )
 
 
@@ -78,6 +85,25 @@ def parse_winrm_target(s: str) -> tuple[Optional[str], str, int]:
 
 class WinRMConnectionError(Exception):
     pass
+
+
+def _redact_password(text: str, password: Optional[str]) -> str:
+    """Strip `password` out of `text` before it becomes part of an error
+    message.
+
+    `WinRMConnectionError` messages flow into `EndpointScanResult.errors`,
+    which `cli.py` writes verbatim into JSON/HTML reports meant to be
+    shared or archived. The password itself never appears in `command`
+    (every caller in this module passes a fixed PowerShell string), but the
+    *transport* exception text is opaque to us - pywinrm/requests/NTLM's own
+    exception reprs could in principle echo back request/auth details - so
+    this scrubs the known secret defensively rather than trusting that
+    they never do. A short, empty, or whitespace-only password is skipped
+    so this can't accidentally redact something generic like a single
+    digit out of an unrelated error string."""
+    if not password or not password.strip():
+        return text
+    return text.replace(password, "[REDACTED]")
 
 
 def run_remote_powershell(
@@ -124,11 +150,20 @@ def run_remote_powershell(
         # pywinrm's own exception hierarchy (transport errors, auth errors,
         # timeouts, the underlying requests library's own exceptions, ...)
         # isn't something we want this module coupled to - fold all of it
-        # into the one connection-error type this module raises.
-        raise WinRMConnectionError(f"winrm {host}:{port} failed ({command!r}): {exc}") from exc
+        # into the one connection-error type this module raises. Redact the
+        # password first - see _redact_password's docstring for why.
+        message = _redact_password(str(exc), resolved_password)
+        raise WinRMConnectionError(f"winrm {host}:{port} failed ({command!r}): {message}") from exc
 
     if result.status_code != 0:
         stderr = result.std_err.decode(errors="ignore").strip() if result.std_err else ""
+        # stderr here is the remote PowerShell command's own output, not a
+        # transport-layer message - it realistically can't echo back a
+        # password this module never passed into `command`. Redacted anyway
+        # for defense in depth: this is the one other place a WinRMConnectionError
+        # message gets built, and a future caller that *did* interpolate
+        # the password into a command string would otherwise leak it here.
+        stderr = _redact_password(stderr, resolved_password)
         raise WinRMConnectionError(f"winrm {host}:{port} failed ({command!r}): {stderr}")
 
     return result.std_out.decode(errors="ignore").strip()
