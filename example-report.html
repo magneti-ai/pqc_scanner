@@ -18,9 +18,9 @@
   --good: #2E7D46;
   --warn: #B45309;
   --bad: #C23B22;
-  --font-display: 'Space Grotesk', sans-serif;
-  --font-body: 'Inter', sans-serif;
-  --font-mono: 'IBM Plex Mono', monospace;
+  --font-display: -apple-system, "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+  --font-body: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Segoe UI Mono", Consolas, "Liberation Mono", monospace;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -215,6 +215,12 @@ h2 {
   font-weight: 500;
 }
 .f-note { color: var(--fg-muted); font-size: 13.5px; line-height: 1.45; }
+.f-remediation {
+  display: block;
+  margin-top: 6px;
+  color: var(--accent);
+  font-weight: 500;
+}
 .f-snippet {
   display: block;
   margin-top: 6px;
@@ -304,25 +310,24 @@ h2 {
 }
 
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 </head>
 <body>
 <div class="page">
   <p class="eyebrow">tests/fixtures</p>
 
   <div class="hero">
-    <div class="hero-score warn">52.9</div>
+    <div class="hero-score warn">52.6</div>
     <div class="hero-grade warn">GRADE C</div>
   </div>
   <p class="verdict">This repo is roughly split down the middle: about half the cryptography here will survive a quantum computer, and half won&#x27;t. That&#x27;s not a passing grade, it&#x27;s a coin flip.</p>
 
   <div class="stat-row">
     <div class="stat">
-      <div class="stat-value risk">8</div>
+      <div class="stat-value risk">9</div>
       <div class="stat-label">Classical, not PQ-safe</div>
     </div>
     <div class="stat">
-      <div class="stat-value good">9</div>
+      <div class="stat-value good">10</div>
       <div class="stat-label">PQC-ready</div>
     </div>
     <div class="stat">
@@ -339,62 +344,68 @@ h2 {
   <div class="findings-group">
     <div class="group-header">
       <span class="group-title">Classical, not PQ-safe</span> <span class="chip risk">at risk</span>
-      <span class="group-count">8 findings</span>
+      <span class="group-count">9 findings</span>
     </div>
     <div class="finding-row risk">
       <div class="f-file">c/mixed_crypto.c<span class="line">:9</span></div>
       <div class="f-lang">c</div>
       <div class="f-algo">RSA/EC/DSA/DH (OpenSSL EVP_PKEY)</div>
-      <div class="f-note">The EVP_PKEY high-level API is the modern, recommended way to drive OpenSSL, but requesting RSA, EC, DSA, or DH here still generates keys whose security reduces to factoring or discrete-log problems that Shor&#x27;s algorithm solves on a quantum computer, so the convenience of EVP does not make the underlying math quantum-safe.<span class="f-snippet">EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL);</span></div>
+      <div class="f-note">The EVP_PKEY high-level API is the modern, recommended way to drive OpenSSL, but requesting RSA, EC, DSA, or DH here still generates keys whose security reduces to factoring or discrete-log problems that Shor&#x27;s algorithm solves on a quantum computer, so the convenience of EVP does not make the underlying math quantum-safe.<span class="f-remediation">→ Migrate: Replace with ML-DSA (Dilithium).</span><span class="f-snippet">EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL);</span></div>
     </div>
     <div class="finding-row risk">
       <div class="f-file">csharp/MixedCrypto.cs<span class="line">:12</span></div>
       <div class="f-lang">csharp</div>
       <div class="f-algo">RSA (System.Security.Cryptography)</div>
-      <div class="f-note">RSA key generation here relies on the difficulty of factoring large numbers, a problem a sufficiently capable quantum computer running Shor&#x27;s algorithm solves efficiently, so this key would no longer protect anything once that capability exists.<span class="f-snippet">return RSA.Create(2048);</span></div>
+      <div class="f-note">RSA key generation here relies on the difficulty of factoring large numbers, a problem a sufficiently capable quantum computer running Shor&#x27;s algorithm solves efficiently, so this key would no longer protect anything once that capability exists.<span class="f-remediation">→ Migrate: Replace with ML-DSA for signing or ML-KEM for key exchange, depending on how this key is used.</span><span class="f-snippet">return RSA.Create(2048);</span></div>
     </div>
     <div class="finding-row risk">
       <div class="f-file">go/mixed_crypto.go<span class="line">:5</span></div>
       <div class="f-lang">go</div>
       <div class="f-algo">RSA</div>
-      <div class="f-note">RSA relies on integer factorization being hard, but a sufficiently large quantum computer running Shor&#x27;s algorithm factors these keys efficiently, so anything encrypted or signed with RSA today is exposed the moment that hardware exists.<span class="f-snippet">&quot;crypto/rsa&quot;</span></div>
+      <div class="f-note">RSA relies on integer factorization being hard, but a sufficiently large quantum computer running Shor&#x27;s algorithm factors these keys efficiently, so anything encrypted or signed with RSA today is exposed the moment that hardware exists.<span class="f-remediation">→ Migrate: Replace with ML-KEM (Kyber) for key establishment.</span><span class="f-snippet">&quot;crypto/rsa&quot;</span></div>
     </div>
     <div class="finding-row risk">
       <div class="f-file">go/mixed_crypto.go<span class="line">:14</span></div>
       <div class="f-lang">go</div>
       <div class="f-algo">RSA</div>
-      <div class="f-note">RSA relies on integer factorization being hard, but a sufficiently large quantum computer running Shor&#x27;s algorithm factors these keys efficiently, so anything encrypted or signed with RSA today is exposed the moment that hardware exists.<span class="f-snippet">return rsa.GenerateKey(randSource, 2048)</span></div>
+      <div class="f-note">RSA relies on integer factorization being hard, but a sufficiently large quantum computer running Shor&#x27;s algorithm factors these keys efficiently, so anything encrypted or signed with RSA today is exposed the moment that hardware exists.<span class="f-remediation">→ Migrate: Replace with ML-KEM (Kyber) for key establishment.</span><span class="f-snippet">return rsa.GenerateKey(randSource, 2048)</span></div>
     </div>
     <div class="finding-row risk">
       <div class="f-file">java/MixedCrypto.java<span class="line">:12</span></div>
       <div class="f-lang">java</div>
       <div class="f-algo">RSA</div>
-      <div class="f-note">RSA key generation depends on factoring being hard, but a quantum computer running Shor&#x27;s algorithm factors RSA keys efficiently, so any RSA keys generated here become breakable once that hardware exists.<span class="f-snippet">KeyPairGenerator kpg = KeyPairGenerator.getInstance(&quot;RSA&quot;);</span></div>
+      <div class="f-note">RSA key generation depends on factoring being hard, but a quantum computer running Shor&#x27;s algorithm factors RSA keys efficiently, so any RSA keys generated here become breakable once that hardware exists.<span class="f-remediation">→ Migrate: Replace with ML-DSA for signing or ML-KEM for key exchange, depending on how this key is used.</span><span class="f-snippet">KeyPairGenerator kpg = KeyPairGenerator.getInstance(&quot;RSA&quot;);</span></div>
     </div>
     <div class="finding-row risk">
       <div class="f-file">js/mixed_crypto.js<span class="line">:12</span></div>
       <div class="f-lang">js</div>
       <div class="f-algo">RSA (node:crypto)</div>
-      <div class="f-note">RSA key generation here relies on the difficulty of factoring large numbers, a problem a sufficiently capable quantum computer running Shor&#x27;s algorithm solves efficiently, so this key would no longer protect anything once that capability exists.<span class="f-snippet">return crypto.generateKeyPairSync(&quot;rsa&quot;, {</span></div>
+      <div class="f-note">RSA key generation here relies on the difficulty of factoring large numbers, a problem a sufficiently capable quantum computer running Shor&#x27;s algorithm solves efficiently, so this key would no longer protect anything once that capability exists.<span class="f-remediation">→ Migrate: Replace with ML-DSA for signing or ML-KEM for key exchange, depending on how this key is used.</span><span class="f-snippet">return crypto.generateKeyPairSync(&quot;rsa&quot;, {</span></div>
     </div>
     <div class="finding-row risk">
       <div class="f-file">python/mixed_crypto.py<span class="line">:15</span></div>
       <div class="f-lang">python</div>
       <div class="f-algo">RSA (cryptography)</div>
-      <div class="f-note">RSA key generation here relies on the difficulty of factoring large numbers, a problem a sufficiently capable quantum computer running Shor&#x27;s algorithm solves efficiently, so this key would no longer protect anything once that capability exists.<span class="f-snippet">private_key = rsa.generate_private_key(</span></div>
+      <div class="f-note">RSA key generation here relies on the difficulty of factoring large numbers, a problem a sufficiently capable quantum computer running Shor&#x27;s algorithm solves efficiently, so this key would no longer protect anything once that capability exists.<span class="f-remediation">→ Migrate: Replace with ML-DSA for signing or ML-KEM for key exchange, depending on how this key is used.</span><span class="f-snippet">private_key = rsa.generate_private_key(</span></div>
     </div>
     <div class="finding-row risk">
       <div class="f-file">rust/mixed_crypto.rs<span class="line">:5</span></div>
       <div class="f-lang">rust</div>
       <div class="f-algo">RSA (rsa crate)</div>
-      <div class="f-note">The rsa crate implements RSA, whose security depends on factoring being hard, but a quantum computer running Shor&#x27;s algorithm factors these keys efficiently, breaking confidentiality and signatures alike.<span class="f-snippet">use rsa::{RsaPrivateKey, RsaPublicKey};</span></div>
+      <div class="f-note">The rsa crate implements RSA, whose security depends on factoring being hard, but a quantum computer running Shor&#x27;s algorithm factors these keys efficiently, breaking confidentiality and signatures alike.<span class="f-remediation">→ Migrate: Replace with ML-DSA (Dilithium) for signing.</span><span class="f-snippet">use rsa::{RsaPrivateKey, RsaPublicKey};</span></div>
+    </div>
+    <div class="finding-row risk">
+      <div class="f-file">terraform/mixed_crypto.tf<span class="line">:3</span></div>
+      <div class="f-lang">terraform</div>
+      <div class="f-algo">RSA/ECC (AWS KMS key_spec, Terraform)</div>
+      <div class="f-note">An AWS KMS key provisioned in Terraform with an RSA or ECC key spec is still classical key material, and Shor&#x27;s algorithm breaks it the same way regardless of the HSM protecting it - and this is visible before the key is ever deployed.<span class="f-remediation">→ Migrate: Replace with ML-DSA for signing or ML-KEM for key exchange, depending on how this key is used.</span><span class="f-snippet">customer_master_key_spec = &quot;RSA_2048&quot;</span></div>
     </div>
   </div>
 
   <div class="findings-group">
     <div class="group-header">
       <span class="group-title">PQC-ready</span>
-      <span class="group-count">9 findings</span>
+      <span class="group-count">10 findings</span>
     </div>
     <div class="finding-row good">
       <div class="f-file">c/mixed_crypto.c<span class="line">:31</span></div>
@@ -449,6 +460,12 @@ h2 {
       <div class="f-lang">rust</div>
       <div class="f-algo">Kyber (pqcrypto-kyber)</div>
       <div class="f-note">pqcrypto-kyber implements the NIST-standardized Kyber lattice-based key encapsulation scheme, which has no known efficient quantum attack, making it a genuinely future-proof choice.<span class="f-snippet">use pqcrypto_kyber::kyber768;</span></div>
+    </div>
+    <div class="finding-row good">
+      <div class="f-file">terraform/mixed_crypto.tf<span class="line">:9</span></div>
+      <div class="f-lang">terraform</div>
+      <div class="f-algo">ML-DSA (AWS KMS key_spec, Terraform)</div>
+      <div class="f-note">AWS KMS now offers ML-DSA key specs directly in Terraform, a NIST-standardized post-quantum signature scheme with no known efficient quantum attack, managed the same way as its classical RSA/ECC keys.<span class="f-snippet">key_spec    = &quot;ML_DSA_65&quot;</span></div>
     </div>
   </div>
 
