@@ -50,6 +50,23 @@ IGNORED_DIRS = {
     ".tox",
 }
 
+# Files bigger than this are skipped outright rather than read and scanned.
+# A minified JS bundle, a generated protobuf/schema file, or any other huge
+# data file that happens to carry a supported source extension produces
+# noise, not signal, for a quantum-readiness scan - and running every rule's
+# regex over tens of MB of text is slow and memory-heavy for no benefit.
+# Checked via path.stat().st_size before read_text(), not after, so the
+# whole file is never loaded into memory just to find out it's too big.
+MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024  # 2 MB
+
+# Once a single rule has matched this many times in one file, further
+# matches of that (file, rule) pair are counted but not added as Findings.
+# A templated/loop-generated file that calls the same risky API hundreds of
+# times would otherwise produce hundreds of near-duplicate rows that no
+# report renderer collapses or paginates - past this point the reader
+# already has the point, and more rows only bury it.
+MAX_FINDINGS_PER_RULE_PER_FILE = 25
+
 
 def _iter_source_files(root: Path):
     """Yield (path, language) for every supported source file under root,
@@ -94,6 +111,8 @@ def scan_path(root: Path) -> ScanResult:
     ScanResult containing every Finding."""
     root = Path(root)
     findings: list[Finding] = []
+    skipped_large_files = 0
+    truncated_findings = 0
 
     rules_by_language: dict[str, list] = {}
     for rule in ALL_RULES:
@@ -104,6 +123,12 @@ def scan_path(root: Path) -> ScanResult:
         if not rules:
             continue
         try:
+            if path.stat().st_size > MAX_FILE_SIZE_BYTES:
+                skipped_large_files += 1
+                continue
+        except OSError:
+            continue
+        try:
             text = path.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
@@ -111,7 +136,12 @@ def scan_path(root: Path) -> ScanResult:
             continue
         lines = text.split("\n")
         for rule in rules:
+            matches_for_rule = 0
             for match in re.finditer(rule.pattern, text, re.MULTILINE):
+                matches_for_rule += 1
+                if matches_for_rule > MAX_FINDINGS_PER_RULE_PER_FILE:
+                    truncated_findings += 1
+                    continue
                 line_no = text[: match.start()].count("\n") + 1
                 snippet = lines[line_no - 1].strip() if line_no - 1 < len(lines) else ""
                 findings.append(
@@ -127,4 +157,9 @@ def scan_path(root: Path) -> ScanResult:
                     )
                 )
 
-    return ScanResult(findings=findings, root=root)
+    return ScanResult(
+        findings=findings,
+        root=root,
+        skipped_large_files=skipped_large_files,
+        truncated_findings=truncated_findings,
+    )

@@ -366,6 +366,12 @@ def _json_payload(result) -> dict:
             }
             for f in findings
         ],
+        # Both default to 0 and are easy to miss in a quick glance at
+        # "score"/"grade" alone - surfaced explicitly here so a CI consumer
+        # can tell a complete scan apart from one that silently dropped a
+        # huge file or truncated a flood of near-duplicate matches.
+        "skipped_large_files": result.skipped_large_files,
+        "truncated_findings": result.truncated_findings,
     }
 
 
