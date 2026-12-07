@@ -244,6 +244,65 @@ h2 {
   text-align: center;
 }
 
+/* --- Endpoint-scan-specific additions below. Same tokens/fonts as above,
+   new rules only for the shapes a local ScanResult report never needs:
+   a host headline, a 5-way stat row (local scans never show
+   Category.INFO), an "errors / checks that didn't run" panel, and a
+   5-column finding row with an inline category chip. */
+
+.host-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(26px, 5vw, 38px);
+  letter-spacing: -0.01em;
+  text-align: center;
+  margin: 0 0 28px;
+  word-break: break-word;
+}
+
+.stat-row.cols-5 { grid-template-columns: repeat(5, 1fr); }
+.stat-value.muted { color: var(--fg-muted); }
+
+.errors-panel {
+  margin: 0 0 40px;
+  padding: 18px 20px;
+  border: 1px solid var(--warn);
+  border-radius: 10px;
+  background: var(--bg-raised);
+}
+.errors-title {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--warn);
+  font-weight: 600;
+  margin: 0 0 10px;
+}
+.errors-panel ul { margin: 0; padding-left: 20px; }
+.errors-panel li { color: var(--fg-muted); font-size: 14px; margin-bottom: 6px; }
+.errors-panel li:last-child { margin-bottom: 0; }
+
+.finding-row.endpoint {
+  grid-template-columns: 1.6fr 0.6fr 1.2fr 1fr 2.2fr;
+}
+.finding-row.endpoint.muted { border-left-color: var(--border); }
+
+.f-source {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  word-break: break-all;
+  color: var(--fg);
+}
+.f-port { color: var(--fg-muted); font-size: 13px; }
+.f-category { font-size: 13px; }
+
+.empty-note {
+  color: var(--fg-muted);
+  font-size: 15px;
+  padding: 16px 0 8px;
+}
+
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 </head>
@@ -252,26 +311,26 @@ h2 {
   <p class="eyebrow">tests/fixtures</p>
 
   <div class="hero">
-    <div class="hero-score warn">53.8</div>
+    <div class="hero-score warn">52.9</div>
     <div class="hero-grade warn">GRADE C</div>
   </div>
   <p class="verdict">This repo is roughly split down the middle: about half the cryptography here will survive a quantum computer, and half won&#x27;t. That&#x27;s not a passing grade, it&#x27;s a coin flip.</p>
 
   <div class="stat-row">
     <div class="stat">
-      <div class="stat-value risk">6</div>
+      <div class="stat-value risk">8</div>
       <div class="stat-label">Classical, not PQ-safe</div>
     </div>
     <div class="stat">
-      <div class="stat-value good">7</div>
+      <div class="stat-value good">9</div>
       <div class="stat-label">PQC-ready</div>
     </div>
     <div class="stat">
-      <div class="stat-value neutral">9</div>
+      <div class="stat-value neutral">11</div>
       <div class="stat-label">Symmetric, OK</div>
     </div>
     <div class="stat">
-      <div class="stat-value muted">10</div>
+      <div class="stat-value muted">12</div>
       <div class="stat-label">Hash, informational</div>
     </div>
   </div>
@@ -280,7 +339,19 @@ h2 {
   <div class="findings-group">
     <div class="group-header">
       <span class="group-title">Classical, not PQ-safe</span> <span class="chip risk">at risk</span>
-      <span class="group-count">6 findings</span>
+      <span class="group-count">8 findings</span>
+    </div>
+    <div class="finding-row risk">
+      <div class="f-file">c/mixed_crypto.c<span class="line">:9</span></div>
+      <div class="f-lang">c</div>
+      <div class="f-algo">RSA/EC/DSA/DH (OpenSSL EVP_PKEY)</div>
+      <div class="f-note">The EVP_PKEY high-level API is the modern, recommended way to drive OpenSSL, but requesting RSA, EC, DSA, or DH here still generates keys whose security reduces to factoring or discrete-log problems that Shor&#x27;s algorithm solves on a quantum computer, so the convenience of EVP does not make the underlying math quantum-safe.<span class="f-snippet">EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL);</span></div>
+    </div>
+    <div class="finding-row risk">
+      <div class="f-file">csharp/MixedCrypto.cs<span class="line">:12</span></div>
+      <div class="f-lang">csharp</div>
+      <div class="f-algo">RSA (System.Security.Cryptography)</div>
+      <div class="f-note">RSA key generation here relies on the difficulty of factoring large numbers, a problem a sufficiently capable quantum computer running Shor&#x27;s algorithm solves efficiently, so this key would no longer protect anything once that capability exists.<span class="f-snippet">return RSA.Create(2048);</span></div>
     </div>
     <div class="finding-row risk">
       <div class="f-file">go/mixed_crypto.go<span class="line">:5</span></div>
@@ -323,7 +394,19 @@ h2 {
   <div class="findings-group">
     <div class="group-header">
       <span class="group-title">PQC-ready</span>
-      <span class="group-count">7 findings</span>
+      <span class="group-count">9 findings</span>
+    </div>
+    <div class="finding-row good">
+      <div class="f-file">c/mixed_crypto.c<span class="line">:31</span></div>
+      <div class="f-lang">c</div>
+      <div class="f-algo">Kyber/ML-KEM (liboqs)</div>
+      <div class="f-note">This calls liboqs to construct a post-quantum key encapsulation mechanism (such as Kyber/ML-KEM), which is designed to stay secure even against an attacker with a quantum computer.<span class="f-snippet">OQS_KEM *kem = OQS_KEM_new(OQS_KEM_alg_ml_kem_768);</span></div>
+    </div>
+    <div class="finding-row good">
+      <div class="f-file">csharp/MixedCrypto.cs<span class="line">:24</span></div>
+      <div class="f-lang">csharp</div>
+      <div class="f-algo">ML-KEM (System.Security.Cryptography, .NET 10)</div>
+      <div class="f-note">The MLKem class is .NET 10&#x27;s native implementation of ML-KEM (NIST FIPS 203), a post-quantum key encapsulation mechanism with no known efficient quantum attack, so this needs no third-party library.<span class="f-snippet">return MLKem.GenerateKey(MLKemAlgorithm.MLKem768);</span></div>
     </div>
     <div class="finding-row good">
       <div class="f-file">go/mixed_crypto.go<span class="line">:8</span></div>
@@ -372,7 +455,19 @@ h2 {
   <div class="findings-group">
     <div class="group-header">
       <span class="group-title">Symmetric, OK</span>
-      <span class="group-count">9 findings</span>
+      <span class="group-count">11 findings</span>
+    </div>
+    <div class="finding-row neutral">
+      <div class="f-file">c/mixed_crypto.c<span class="line">:22</span></div>
+      <div class="f-lang">c</div>
+      <div class="f-algo">AES (OpenSSL EVP)</div>
+      <div class="f-note">AES is a symmetric cipher, and while quantum computers weaken symmetric keys somewhat (via Grover&#x27;s algorithm), using a reasonably sized key still keeps AES practically secure, so no urgent change is needed here.<span class="f-snippet">EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), NULL, key, iv);</span></div>
+    </div>
+    <div class="finding-row neutral">
+      <div class="f-file">csharp/MixedCrypto.cs<span class="line">:18</span></div>
+      <div class="f-lang">csharp</div>
+      <div class="f-algo">AES (System.Security.Cryptography)</div>
+      <div class="f-note">AES is a symmetric cipher, and while quantum computers weaken symmetric keys somewhat (via Grover&#x27;s algorithm), using a reasonably sized key still keeps AES practically secure, so no urgent change is needed here.<span class="f-snippet">return Aes.Create();</span></div>
     </div>
     <div class="finding-row neutral">
       <div class="f-file">go/mixed_crypto.go<span class="line">:4</span></div>
@@ -433,7 +528,19 @@ h2 {
   <div class="findings-group">
     <div class="group-header">
       <span class="group-title">Hash, informational</span>
-      <span class="group-count">10 findings</span>
+      <span class="group-count">12 findings</span>
+    </div>
+    <div class="finding-row muted">
+      <div class="f-file">c/mixed_crypto.c<span class="line">:40</span></div>
+      <div class="f-lang">c</div>
+      <div class="f-algo">SHA-256 (OpenSSL EVP)</div>
+      <div class="f-note">SHA-256 is a hash function, not a key-exchange or signature scheme, and Shor&#x27;s algorithm does not apply to it, so it stays informational here rather than a quantum risk.<span class="f-snippet">EVP_DigestInit_ex(mdctx, EVP_sha256(), NULL);</span></div>
+    </div>
+    <div class="finding-row muted">
+      <div class="f-file">csharp/MixedCrypto.cs<span class="line">:30</span></div>
+      <div class="f-lang">csharp</div>
+      <div class="f-algo">SHA-256</div>
+      <div class="f-note">SHA-256 is a hash function, not a key-exchange or signature scheme, and Shor&#x27;s algorithm does not apply to it, so it stays informational here rather than a quantum risk.<span class="f-snippet">using SHA256 sha256 = SHA256.Create();</span></div>
     </div>
     <div class="finding-row muted">
       <div class="f-file">go/mixed_crypto.go<span class="line">:6</span></div>
