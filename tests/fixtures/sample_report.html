@@ -18,9 +18,9 @@
   --good: #2E7D46;
   --warn: #B45309;
   --bad: #C23B22;
-  --font-display: 'Space Grotesk', sans-serif;
-  --font-body: 'Inter', sans-serif;
-  --font-mono: 'IBM Plex Mono', monospace;
+  --font-display: -apple-system, "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+  --font-body: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Segoe UI Mono", Consolas, "Liberation Mono", monospace;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -244,8 +244,66 @@ h2 {
   text-align: center;
 }
 
+/* --- Endpoint-scan-specific additions below. Same tokens/fonts as above,
+   new rules only for the shapes a local ScanResult report never needs:
+   a host headline, a 5-way stat row (local scans never show
+   Category.INFO), an "errors / checks that didn't run" panel, and a
+   5-column finding row with an inline category chip. */
+
+.host-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(26px, 5vw, 38px);
+  letter-spacing: -0.01em;
+  text-align: center;
+  margin: 0 0 28px;
+  word-break: break-word;
+}
+
+.stat-row.cols-5 { grid-template-columns: repeat(5, 1fr); }
+.stat-value.muted { color: var(--fg-muted); }
+
+.errors-panel {
+  margin: 0 0 40px;
+  padding: 18px 20px;
+  border: 1px solid var(--warn);
+  border-radius: 10px;
+  background: var(--bg-raised);
+}
+.errors-title {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--warn);
+  font-weight: 600;
+  margin: 0 0 10px;
+}
+.errors-panel ul { margin: 0; padding-left: 20px; }
+.errors-panel li { color: var(--fg-muted); font-size: 14px; margin-bottom: 6px; }
+.errors-panel li:last-child { margin-bottom: 0; }
+
+.finding-row.endpoint {
+  grid-template-columns: 1.6fr 0.6fr 1.2fr 1fr 2.2fr;
+}
+.finding-row.endpoint.muted { border-left-color: var(--border); }
+
+.f-source {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  word-break: break-all;
+  color: var(--fg);
+}
+.f-port { color: var(--fg-muted); font-size: 13px; }
+.f-category { font-size: 13px; }
+
+.empty-note {
+  color: var(--fg-muted);
+  font-size: 15px;
+  padding: 16px 0 8px;
+}
+
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 </head>
 <body>
 <div class="page">
