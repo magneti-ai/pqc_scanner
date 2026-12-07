@@ -54,6 +54,19 @@ def test_parse_winrm_target_rejects_non_winrm_string():
         parse_winrm_target("ssh://host.example.com")
 
 
+def test_is_winrm_target_rejects_injection_shaped_username():
+    # Same charset restriction as endpoint.py's _BARE_TARGET_RE (see its
+    # comment for why): a user group outside [A-Za-z0-9._-] must not parse,
+    # even though this module goes through pywinrm's HTTP auth tuple rather
+    # than argv today.
+    assert not is_winrm_target("winrm://-oProxyCommand=evil@host.example.com")
+
+
+def test_parse_winrm_target_rejects_injection_shaped_username():
+    with pytest.raises(ValueError):
+        parse_winrm_target("winrm://-oProxyCommand=evil@host.example.com")
+
+
 # --- run_remote_powershell ---
 
 
@@ -102,6 +115,29 @@ def test_run_remote_powershell_transport_exception_raises_connection_error():
     with patch("pqc_scanner.endpoint_winrm.winrm.Session", return_value=session):
         with pytest.raises(WinRMConnectionError, match="connection refused"):
             run_remote_powershell("host.example.com", "whoami", password="s3cret")
+
+
+def test_run_remote_powershell_redacts_password_from_transport_exception():
+    # If the underlying transport exception's text ever echoed back
+    # connection/auth details, the resolved password must not reach the
+    # WinRMConnectionError message - that message lands verbatim in
+    # EndpointScanResult.errors, which gets written into shareable reports.
+    session = MagicMock()
+    session.run_ps.side_effect = Exception("auth failed for user with password s3cr3t-pw!")
+    with patch("pqc_scanner.endpoint_winrm.winrm.Session", return_value=session):
+        with pytest.raises(WinRMConnectionError) as exc_info:
+            run_remote_powershell("host.example.com", "whoami", password="s3cr3t-pw!")
+    assert "s3cr3t-pw!" not in str(exc_info.value)
+    assert "[REDACTED]" in str(exc_info.value)
+
+
+def test_run_remote_powershell_redacts_password_from_nonzero_status_stderr():
+    session = _session_with_result(stderr=b"Access denied for password s3cr3t-pw!", status_code=1)
+    with patch("pqc_scanner.endpoint_winrm.winrm.Session", return_value=session):
+        with pytest.raises(WinRMConnectionError) as exc_info:
+            run_remote_powershell("host.example.com", "whoami", password="s3cr3t-pw!")
+    assert "s3cr3t-pw!" not in str(exc_info.value)
+    assert "[REDACTED]" in str(exc_info.value)
 
 
 # --- collect_tls_cipher_suites ---
