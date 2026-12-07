@@ -28,6 +28,14 @@ SUPPORTED_EXTENSIONS = {
     ".cs": "csharp",
 }
 
+SUPPORTED_FILENAMES = {
+    # Extensionless manifests whose dependency lines some rules are written
+    # to double-match (e.g. Rust's `^\s*rsa\s*=\s*"..."` patterns) - without
+    # this, Cargo.toml is skipped by the path.suffix lookup entirely and
+    # those dependency-only declarations never contribute to a scan.
+    "Cargo.toml": "rust",
+}
+
 IGNORED_DIRS = {
     ".git",
     "node_modules",
@@ -74,7 +82,7 @@ def _iter_source_files(root: Path):
             resolved.relative_to(root_resolved)
         except ValueError:
             continue
-        language = SUPPORTED_EXTENSIONS.get(path.suffix)
+        language = SUPPORTED_EXTENSIONS.get(path.suffix) or SUPPORTED_FILENAMES.get(path.name)
         if language is None:
             continue
         yield path, language
