@@ -11,6 +11,7 @@ is given.
 from __future__ import annotations
 
 import contextlib
+import os
 import re
 import subprocess
 import tempfile
@@ -188,13 +189,24 @@ def mirror_source(
             ) from exc
 
         tmp_root = Path(tmpdir).resolve()
-        for entry in tmp_root.rglob("*"):
-            if entry.is_symlink():
-                target = entry.resolve(strict=False)
-                try:
-                    target.relative_to(tmp_root)
-                except ValueError:
-                    entry.unlink()
+        # os.walk(..., followlinks=False) rather than Path.rglob("*"): see
+        # the matching comment on scanner.py's _iter_source_files for why -
+        # this walks a tree scp'd from the very host this tool is
+        # scanning, which its own docstring already treats as potentially
+        # compromised, so a self-referential directory symlink here isn't
+        # a hypothetical. followlinks=False also means a symlinked
+        # directory is never descended into, so only the symlink entry
+        # itself is ever visited here - exactly what's being unlinked
+        # below, never its target's contents.
+        for dirpath, dirnames, filenames in os.walk(tmp_root, followlinks=False):
+            for name in dirnames + filenames:
+                entry = Path(dirpath) / name
+                if entry.is_symlink():
+                    target = entry.resolve(strict=False)
+                    try:
+                        target.relative_to(tmp_root)
+                    except ValueError:
+                        entry.unlink()
 
         yield Path(tmpdir)
 
