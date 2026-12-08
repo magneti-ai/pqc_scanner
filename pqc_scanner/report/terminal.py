@@ -53,8 +53,6 @@ _CATEGORY_ROW_COLOR = {
     Category.HASH_INFO: "grey58",
 }
 
-_NOTE_MAX_WIDTH = 60
-
 # Same wording report/html.py's footnote-line uses, so the two formats
 # agree on what this tool is and isn't claiming about its own output.
 _DISCLAIMER = (
@@ -87,13 +85,61 @@ def _note_text(finding) -> Text | str:
     return text
 
 
-# Below this, rich's column-shrink algorithm can zero out a column entirely
-# past its stated min_width rather than violating some other column's floor
-# instead (observed directly: Line/Language/Category collapsed to blank at
-# 80 columns even with min_width set). Flooring the console width avoids
-# asking rich to solve an infeasible layout at all; a narrower real terminal
-# just wraps or scrolls the line, which is legible, unlike a blank column.
-_MIN_CONSOLE_WIDTH = 108
+# Column content-width bounds used by _findings_table/_endpoint_findings_table
+# below, named here too so _MIN_CONSOLE_WIDTH can be *derived* from them
+# rather than independently guessed. A previous guessed floor (108) was
+# tuned against a narrow test case and still let rich's column-shrink
+# algorithm collapse the Line column to zero width - not just truncate it -
+# once real content (e.g. a longer file path from scanning more than a
+# couple of small fixtures) demanded more total layout width than that
+# guess accounted for. Rich's shrink algorithm reliably respects every
+# column's min_width/max_width as long as the console is at least as wide
+# as the table's own worst-case demand; below that, which column it
+# sacrifices first is not something to depend on.
+_FILE_MAX_WIDTH = 28
+_LINE_MIN_WIDTH = 7  # up to 7-digit line numbers - covers even a file at scanner.py's MAX_FILE_SIZE_BYTES cap made entirely of 1-byte lines
+_LANGUAGE_MIN_WIDTH = 8
+_ALGORITHM_MIN_WIDTH = 9
+_ALGORITHM_MAX_WIDTH = 14
+_CATEGORY_MIN_WIDTH = 9
+_NOTE_MAX_WIDTH = 60
+
+_ENDPOINT_SOURCE_MAX_WIDTH = 20
+_ENDPOINT_PORT_MIN_WIDTH = 4
+_ENDPOINT_ALGORITHM_MIN_WIDTH = 9
+_ENDPOINT_ALGORITHM_MAX_WIDTH = 28
+_ENDPOINT_CATEGORY_MIN_WIDTH = 9
+
+
+def _table_natural_width(*column_widths: int) -> int:
+    """The total console width a rich Table needs to render every given
+    column at its full content-width bound with no shrinking at all: one
+    padding column on each side of every cell (rich's Table default) plus
+    one border character between and around every column."""
+    n = len(column_widths)
+    return sum(column_widths) + 2 * n + (n + 1)
+
+
+# Whichever of the two tables below is about to be rendered, the console is
+# bumped up to at least its full natural width - never a value in between,
+# which is exactly the gap the old 108 guess fell into.
+_MIN_CONSOLE_WIDTH = max(
+    _table_natural_width(
+        _FILE_MAX_WIDTH,
+        _LINE_MIN_WIDTH,
+        _LANGUAGE_MIN_WIDTH,
+        _ALGORITHM_MAX_WIDTH,
+        _CATEGORY_MIN_WIDTH,
+        _NOTE_MAX_WIDTH,
+    ),
+    _table_natural_width(
+        _ENDPOINT_SOURCE_MAX_WIDTH,
+        _ENDPOINT_PORT_MIN_WIDTH,
+        _ENDPOINT_ALGORITHM_MAX_WIDTH,
+        _ENDPOINT_CATEGORY_MIN_WIDTH,
+        _NOTE_MAX_WIDTH,
+    ),
+)
 
 
 def render(result: ScanResult) -> None:
@@ -186,11 +232,19 @@ def _findings_table(result: ScanResult):
     # min_width is the actual floor rich won't shrink below; width alone is
     # only a preference and still collapsed these columns to nothing once
     # the table's total demanded width exceeded a narrow console's width.
-    table.add_column("File", style="cyan", max_width=28, overflow="ellipsis", no_wrap=True)
-    table.add_column("Line", justify="right", min_width=4, no_wrap=True)
-    table.add_column("Language", min_width=8, no_wrap=True)
-    table.add_column("Algorithm", min_width=9, max_width=14, overflow="ellipsis", no_wrap=True)
-    table.add_column("Category", min_width=9, no_wrap=True)
+    table.add_column(
+        "File", style="cyan", max_width=_FILE_MAX_WIDTH, overflow="ellipsis", no_wrap=True
+    )
+    table.add_column("Line", justify="right", min_width=_LINE_MIN_WIDTH, no_wrap=True)
+    table.add_column("Language", min_width=_LANGUAGE_MIN_WIDTH, no_wrap=True)
+    table.add_column(
+        "Algorithm",
+        min_width=_ALGORITHM_MIN_WIDTH,
+        max_width=_ALGORITHM_MAX_WIDTH,
+        overflow="ellipsis",
+        no_wrap=True,
+    )
+    table.add_column("Category", min_width=_CATEGORY_MIN_WIDTH, no_wrap=True)
     table.add_column(
         "Note",
         max_width=_NOTE_MAX_WIDTH,
@@ -316,10 +370,22 @@ def _endpoint_findings_table(result: EndpointScanResult):
     # floor via min_width so a narrow or non-tty console can't shrink them
     # to nothing; only Source and Note are allowed to flex, both with an
     # ellipsis fallback.
-    table.add_column("Source", style="cyan", max_width=20, overflow="ellipsis", no_wrap=True)
-    table.add_column("Port", justify="right", min_width=4, no_wrap=True)
-    table.add_column("Algorithm", min_width=9, max_width=28, overflow="ellipsis", no_wrap=True)
-    table.add_column("Category", min_width=9, no_wrap=True)
+    table.add_column(
+        "Source",
+        style="cyan",
+        max_width=_ENDPOINT_SOURCE_MAX_WIDTH,
+        overflow="ellipsis",
+        no_wrap=True,
+    )
+    table.add_column("Port", justify="right", min_width=_ENDPOINT_PORT_MIN_WIDTH, no_wrap=True)
+    table.add_column(
+        "Algorithm",
+        min_width=_ENDPOINT_ALGORITHM_MIN_WIDTH,
+        max_width=_ENDPOINT_ALGORITHM_MAX_WIDTH,
+        overflow="ellipsis",
+        no_wrap=True,
+    )
+    table.add_column("Category", min_width=_ENDPOINT_CATEGORY_MIN_WIDTH, no_wrap=True)
     table.add_column(
         "Note",
         max_width=_NOTE_MAX_WIDTH,
