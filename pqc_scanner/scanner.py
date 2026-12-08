@@ -17,6 +17,8 @@ SUPPORTED_EXTENSIONS = {
     ".tsx": "js",
     ".go": "go",
     ".java": "java",
+    ".kt": "kotlin",
+    ".kts": "kotlin",
     ".rs": "rust",
     ".c": "c",
     ".h": "c",

@@ -144,7 +144,9 @@ These rules cover paramiko, Yubico's webauthn-server, pyca/cryptography, rustls,
 
 ## Supported languages
 
-Python, JavaScript/TypeScript, Go, Java, Rust, C/C++, C#, Terraform (`.tf`). Detection rules live in `pqc_scanner/rules/<language>_rules.py` - each is a flat list of `Rule(id, language, pattern, algorithm, category, note)`. Adding a new pattern is adding one `Rule` to the right file; adding a new language is a new `*_rules.py` file plus one line in `SUPPORTED_EXTENSIONS` in `scanner.py`.
+Python, JavaScript/TypeScript, Go, Java, Kotlin, Rust, C/C++, C#, Terraform (`.tf`). Detection rules live in `pqc_scanner/rules/<language>_rules.py` - each is a flat list of `Rule(id, language, pattern, algorithm, category, note)`. Adding a new pattern is adding one `Rule` to the right file; adding a new language is a new `*_rules.py` file plus one line in `SUPPORTED_EXTENSIONS` in `scanner.py`.
+
+Kotlin's rules (`.kt`/`.kts`) are derived from Java's rather than hand-duplicated: JCA calls (`KeyPairGenerator.getInstance("RSA")`, etc.) are textually identical between the two languages, so every Java rule applies to Kotlin unchanged except the one that requires Java's `new` keyword, which Kotlin doesn't have.
 
 Terraform support flags AWS KMS `customer_master_key_spec`/`key_spec` declarations (classical RSA/ECC vs. post-quantum ML-DSA) directly in `.tf` files - real signal visible before a key is ever deployed, which the live-endpoint scan mode can't provide since it only inspects already-running hosts.
 
