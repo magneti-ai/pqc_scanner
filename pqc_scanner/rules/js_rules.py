@@ -184,6 +184,22 @@ RULES: list[Rule] = [
         note="tweetnacl's sign and box key pairs are Ed25519 and X25519 respectively, and both are elliptic-curve schemes that Shor's algorithm breaks on a quantum computer.",
     ),
     Rule(
+        id="js-libsodium-box-keypair",
+        language="js",
+        pattern=r'\bsodium\.crypto_box_keypair\s*\(',
+        algorithm="X25519 (libsodium-wrappers crypto_box)",
+        category=Category.CLASSICAL_NOT_PQ_SAFE,
+        note="crypto_box_keypair generates an X25519 key exchange keypair, and like all elliptic-curve schemes its security is solvable by Shor's algorithm on a quantum computer, so the shared secret it derives would not stay safe.",
+    ),
+    Rule(
+        id="js-libsodium-sign-keypair",
+        language="js",
+        pattern=r'\bsodium\.crypto_sign_keypair\s*\(',
+        algorithm="Ed25519 (libsodium-wrappers crypto_sign)",
+        category=Category.CLASSICAL_NOT_PQ_SAFE,
+        note="crypto_sign_keypair generates an Ed25519 signing keypair, and while Ed25519 is excellent, modern classical cryptography, it is still an elliptic-curve scheme underneath, so Shor's algorithm on a quantum computer breaks it exactly like older EC schemes.",
+    ),
+    Rule(
         id="js-noble-curves-classical-import",
         language="js",
         pattern=r'require\s*\(\s*[\'"]@noble/curves/(?:secp256k1|p256|p384|p521|ed25519|ed448|x25519)[\'"]\s*\)|from\s+[\'"]@noble/curves/(?:secp256k1|p256|p384|p521|ed25519|ed448|x25519)[\'"]',

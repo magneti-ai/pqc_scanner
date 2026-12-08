@@ -59,6 +59,22 @@ console.log(keys.publicKey);
 """,
     ),
     (
+        "js-libsodium-box-keypair",
+        """
+const sodium = require('libsodium-wrappers');
+await sodium.ready;
+const keyPair = sodium.crypto_box_keypair();
+""",
+    ),
+    (
+        "js-libsodium-sign-keypair",
+        """
+import sodium from 'libsodium-wrappers-sumo';
+await sodium.ready;
+const keyPair = sodium.crypto_sign_keypair();
+""",
+    ),
+    (
         "js-noble-curves-classical-import",
         """
 import { secp256k1 } from '@noble/curves/secp256k1';
