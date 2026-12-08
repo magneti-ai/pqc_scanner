@@ -1,7 +1,8 @@
 [project]
 name = "pqc-scanner"
 version = "0.1.0"
-description = "Scans a codebase for cryptography that will not survive a quantum computer."
+description = "Cryptography bill of materials (CBOM) generator: scans a codebase, or probes a live SSH/WinRM host, for cryptography that will not survive a quantum computer."
+keywords = ["cbom", "cryptography-bill-of-materials", "post-quantum", "pqc", "quantum-readiness", "cnsa-2.0", "nist-pqc"]
 requires-python = ">=3.10"
 dependencies = [
     "rich>=13.7.0",
