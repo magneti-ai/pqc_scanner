@@ -3,6 +3,7 @@ Rule's pattern against each supported source file, and collects the
 results into a ScanResult."""
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -72,38 +73,51 @@ def _iter_source_files(root: Path):
     """Yield (path, language) for every supported source file under root,
     skipping any directory named in IGNORED_DIRS.
 
-    IGNORED_DIRS is checked against path components *relative to root*,
-    not the full path - otherwise scanning e.g. `/home/ci/build/myrepo` or
-    `~/code/build-tool` would match "build" in an ancestor directory above
-    root and silently skip every file in the entire scan (0 findings,
-    grade N/A, no warning)."""
+    Walks with os.walk(..., followlinks=False) rather than Path.rglob("*"):
+    rglob had no way to opt out of following directory symlinks until
+    Python 3.13 (the recurse_symlinks parameter), and this project supports
+    3.10+. A crafted repo (or, via endpoint.py's mirror_source, a
+    compromised scp source) containing a self-referential directory
+    symlink would make an unconditional recursive walk loop forever on
+    those older, still-supported versions - os.walk's own followlinks
+    parameter has existed since Python 2 and sidesteps that version gap
+    entirely, independent of whatever rglob happens to default to.
+
+    IGNORED_DIRS is pruned from os.walk's dirnames *before* it descends
+    into them (rather than filtering their files out after walking them
+    anyway), checked against directory names relative to root - otherwise
+    scanning e.g. `/home/ci/build/myrepo` or `~/code/build-tool` would
+    match "build" in an ancestor directory above root and silently skip
+    every file in the entire scan (0 findings, grade N/A, no warning). That
+    can't happen here: os.walk only ever descends into directories inside
+    root, never above it."""
     root_resolved = root.resolve()
-    for path in root.rglob("*"):
-        if not path.is_file():
-            continue
-        rel_dir_parts = path.relative_to(root).parts[:-1]
-        if any(part in IGNORED_DIRS for part in rel_dir_parts):
-            continue
-        # A symlink - the file itself, or any directory above it under
-        # root - can resolve to a path outside root (e.g. a cloned repo
-        # shipping a symlink to /etc/passwd or a sibling checkout).
-        # Following it would read and report on a file never meant to be
-        # part of this scan, leaking its path and a content snippet into
-        # the report. Skip anything whose resolved path escapes root - the
-        # same guard endpoint.py's mirror_source() already applies to
-        # SSH-mirrored trees.
-        try:
-            resolved = path.resolve()
-        except OSError:
-            continue
-        try:
-            resolved.relative_to(root_resolved)
-        except ValueError:
-            continue
-        language = SUPPORTED_EXTENSIONS.get(path.suffix) or SUPPORTED_FILENAMES.get(path.name)
-        if language is None:
-            continue
-        yield path, language
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        dirnames[:] = [d for d in dirnames if d not in IGNORED_DIRS]
+        for filename in filenames:
+            path = Path(dirpath) / filename
+            # A symlink - the file itself, or any directory above it under
+            # root - can resolve to a path outside root (e.g. a cloned repo
+            # shipping a symlink to /etc/passwd or a sibling checkout).
+            # Following it would read and report on a file never meant to
+            # be part of this scan, leaking its path and a content snippet
+            # into the report. Skip anything whose resolved path escapes
+            # root - the same guard endpoint.py's mirror_source() already
+            # applies to SSH-mirrored trees.
+            try:
+                resolved = path.resolve()
+            except OSError:
+                continue
+            try:
+                resolved.relative_to(root_resolved)
+            except ValueError:
+                continue
+            language = SUPPORTED_EXTENSIONS.get(path.suffix) or SUPPORTED_FILENAMES.get(
+                path.name
+            )
+            if language is None:
+                continue
+            yield path, language
 
 
 def scan_path(root: Path) -> ScanResult:
