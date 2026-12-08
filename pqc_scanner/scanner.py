@@ -151,6 +151,16 @@ def scan_path(root: Path) -> ScanResult:
             continue
         lines = text.split("\n")
         for rule in rules:
+            # rule.literal_filter is a plain `in` check for a substring
+            # rule.compiled's own match is provably required to contain
+            # (see _regex_literal.py) - skipping straight to the next rule
+            # when it's absent is correctness-preserving (never a false
+            # negative) and, for the common case of a file that doesn't
+            # mention a given rule's API at all, far cheaper than running
+            # the full regex only to find nothing.
+            literals = rule.literal_filter
+            if literals is not None and not any(literal in text for literal in literals):
+                continue
             matches_for_rule = 0
             for match in rule.compiled.finditer(text):
                 matches_for_rule += 1
