@@ -18,6 +18,28 @@ class Category(str, Enum):
     INFO = "info"  # pure metadata, not a quantum-risk judgment (e.g. a version string)
 
 
+# Category display order: CLASSICAL_NOT_PQ_SAFE leads, because the whole
+# point of this tool's output is to put those findings in front of the
+# reader first. Single source of truth for cli.py, report/terminal.py, and
+# report/html.py, which each used to define their own identical copy of
+# this list - nothing but a comment in each kept the three in sync, so
+# adding/reordering a category only had to be missed in one of them to
+# make the CLI's JSON sort order silently disagree with what the terminal/
+# HTML reports show.
+CATEGORY_ORDER: tuple[Category, ...] = (
+    Category.CLASSICAL_NOT_PQ_SAFE,
+    Category.PQC_READY,
+    Category.SYMMETRIC_OK,
+    Category.HASH_INFO,
+)
+
+# Category.INFO (pure metadata, e.g. an OpenSSL version string) is only
+# ever produced by EndpointFinding, never by the local-scan Finding/Rule
+# pipeline - so it's appended here rather than folded into CATEGORY_ORDER
+# itself, same split the three call sites above already made independently.
+ENDPOINT_CATEGORY_ORDER: tuple[Category, ...] = CATEGORY_ORDER + (Category.INFO,)
+
+
 @dataclass(frozen=True)
 class Rule:
     id: str

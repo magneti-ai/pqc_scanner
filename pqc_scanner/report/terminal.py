@@ -10,7 +10,14 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from pqc_scanner.models import Category, EndpointScanResult, ScanResult, remediation_for
+from pqc_scanner.models import (
+    CATEGORY_ORDER,
+    Category,
+    ENDPOINT_CATEGORY_ORDER,
+    EndpointScanResult,
+    ScanResult,
+    remediation_for,
+)
 
 # Grade -> rich color name, used for both the big grade text and the panel border.
 _GRADE_COLOR = {
@@ -21,15 +28,6 @@ _GRADE_COLOR = {
     "F": "red",
     "N/A": "grey58",
 }
-
-# Category display order: the classical-not-pq-safe findings are the whole
-# point of this tool's marketing message, so they always lead.
-_CATEGORY_ORDER = [
-    Category.CLASSICAL_NOT_PQ_SAFE,
-    Category.PQC_READY,
-    Category.SYMMETRIC_OK,
-    Category.HASH_INFO,
-]
 
 _CATEGORY_LABEL = {
     Category.CLASSICAL_NOT_PQ_SAFE: "classical (not PQ-safe)",
@@ -227,7 +225,7 @@ def _summary_panel(result: ScanResult) -> Panel:
 
     counts = result.counts
     counts_line = Text()
-    for i, category in enumerate(_CATEGORY_ORDER):
+    for i, category in enumerate(CATEGORY_ORDER):
         if i:
             counts_line.append("    ")
         counts_line.append(f"{_CATEGORY_LABEL[category]}: ", style="dim")
@@ -286,10 +284,10 @@ def _findings_table(result: ScanResult):
         no_wrap=True,
     )
 
-    rank = {category: i for i, category in enumerate(_CATEGORY_ORDER)}
+    rank = {category: i for i, category in enumerate(CATEGORY_ORDER)}
     rows = sorted(
         result.findings,
-        key=lambda f: (rank.get(f.category, len(_CATEGORY_ORDER)), str(f.file), f.line),
+        key=lambda f: (rank.get(f.category, len(CATEGORY_ORDER)), str(f.file), f.line),
     )
 
     for finding in rows:
@@ -312,9 +310,9 @@ def _findings_table(result: ScanResult):
 
 # EndpointFinding can additionally carry Category.INFO (pure metadata, e.g.
 # an OpenSSL version string) - that category is never produced by the
-# local-scan Finding/Rule pipeline, so it's only added to these
-# endpoint-specific copies rather than to _CATEGORY_ORDER et al. above.
-_ENDPOINT_CATEGORY_ORDER = _CATEGORY_ORDER + [Category.INFO]
+# local-scan Finding/Rule pipeline, so the label/short/row-color maps below
+# add it on top of the local-scan ones rather than being folded into them;
+# the display order itself (ENDPOINT_CATEGORY_ORDER) comes from models.py.
 _ENDPOINT_CATEGORY_LABEL = {**_CATEGORY_LABEL, Category.INFO: "info"}
 _ENDPOINT_CATEGORY_SHORT = {**_CATEGORY_SHORT, Category.INFO: "info"}
 _ENDPOINT_CATEGORY_ROW_COLOR = {**_CATEGORY_ROW_COLOR, Category.INFO: "grey58"}
@@ -352,7 +350,7 @@ def _endpoint_summary_panel(result: EndpointScanResult) -> Panel:
 
     counts = result.counts
     counts_line = Text()
-    for i, category in enumerate(_ENDPOINT_CATEGORY_ORDER):
+    for i, category in enumerate(ENDPOINT_CATEGORY_ORDER):
         if i:
             counts_line.append("    ")
         counts_line.append(f"{_ENDPOINT_CATEGORY_LABEL[category]}: ", style="dim")
@@ -427,10 +425,10 @@ def _endpoint_findings_table(result: EndpointScanResult):
         no_wrap=True,
     )
 
-    rank = {category: i for i, category in enumerate(_ENDPOINT_CATEGORY_ORDER)}
+    rank = {category: i for i, category in enumerate(ENDPOINT_CATEGORY_ORDER)}
     rows = sorted(
         result.findings,
-        key=lambda f: (rank.get(f.category, len(_ENDPOINT_CATEGORY_ORDER)), f.source),
+        key=lambda f: (rank.get(f.category, len(ENDPOINT_CATEGORY_ORDER)), f.source),
     )
 
     for finding in rows:
