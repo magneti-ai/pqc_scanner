@@ -22,6 +22,7 @@ from pqc_scanner.models import (
     EndpointScanResult,
     Finding,
     ScanResult,
+    grade_caveat,
     remediation_for,
 )
 
@@ -171,6 +172,24 @@ body {
   margin: 0 auto 44px;
   text-align: center;
   text-wrap: balance;
+}
+
+/* Sits directly under the verdict (negative margin pulls it up into the
+   verdict's own bottom margin) rather than only at the very bottom of the
+   report as a footnote - this is the one sentence this tool makes about
+   what its own grade does and doesn't mean, and a report that gets
+   forwarded on its own (to a manager, an auditor, a customer) should
+   carry it next to the grade, not bury it under everything else. Absent
+   entirely for an N/A score (nothing to caveat), in which case .verdict's
+   own margin stands unchanged. */
+.grade-caveat {
+  font-size: 13px;
+  color: var(--fg-muted);
+  line-height: 1.5;
+  max-width: 520px;
+  margin: -32px auto 44px;
+  text-align: center;
+  opacity: 0.85;
 }
 
 .stat-row {
@@ -413,12 +432,14 @@ def _hero_html(result: ScanResult) -> str:
     score = result.score
     css_class = _grade_class(grade)
     score_text = "N/A" if score is None else f"{score:.1f}"
+    caveat = grade_caveat(result)
+    caveat_html = f'\n  <p class="grade-caveat">{_esc(caveat)}</p>' if caveat else ""
     return f"""
   <div class="hero">
     <div class="hero-score {css_class}">{_esc(score_text)}</div>
     <div class="hero-grade {css_class}">GRADE {_esc(grade)}</div>
   </div>
-  <p class="verdict">{_esc(_GRADE_VERDICT.get(grade, _GRADE_VERDICT["N/A"]))}</p>
+  <p class="verdict">{_esc(_GRADE_VERDICT.get(grade, _GRADE_VERDICT["N/A"]))}</p>{caveat_html}
 """
 
 
@@ -601,12 +622,14 @@ def _endpoint_hero_html(result: EndpointScanResult) -> str:
     score = result.score
     css_class = _grade_class(grade)
     score_text = "N/A" if score is None else f"{score:.1f}"
+    caveat = grade_caveat(result)
+    caveat_html = f'\n  <p class="grade-caveat">{_esc(caveat)}</p>' if caveat else ""
     return f"""
   <div class="hero">
     <div class="hero-score {css_class}">{_esc(score_text)}</div>
     <div class="hero-grade {css_class}">GRADE {_esc(grade)}</div>
   </div>
-  <p class="verdict">{_esc(_ENDPOINT_GRADE_VERDICT.get(grade, _ENDPOINT_GRADE_VERDICT["N/A"]))}</p>
+  <p class="verdict">{_esc(_ENDPOINT_GRADE_VERDICT.get(grade, _ENDPOINT_GRADE_VERDICT["N/A"]))}</p>{caveat_html}
 """
 
 

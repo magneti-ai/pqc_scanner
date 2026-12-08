@@ -178,6 +178,37 @@ def remediation_for(finding) -> Optional[str]:
     return _FALLBACK_REMEDIATION
 
 
+def grade_caveat(result) -> Optional[str]:
+    """"A grade is a ratio of what the scanner found, not a safety
+    certification" - the README's own words for what this tool's A-F
+    grade does and doesn't mean - plus the sample size behind it (a grade
+    computed from a handful of findings warrants less confidence than one
+    computed from hundreds, and a bare letter grade can't tell a reader
+    that on its own).
+
+    Before this, that caveat existed only in the README; the HTML/
+    terminal reports showed a confident colored letter grade with no
+    hedge next to it at all, even though a report is what actually gets
+    forwarded to a manager or auditor - not the README. Every renderer
+    now calls this and places the result next to the grade itself, not
+    just in a closing footnote.
+
+    Takes a ScanResult or EndpointScanResult (both expose `.score` and
+    `.counts`). None when there's no score to caveat - an N/A grade
+    already says "nothing found" as plainly as this would."""
+    if result.score is None:
+        return None
+    counts = result.counts
+    risky = counts[Category.CLASSICAL_NOT_PQ_SAFE]
+    ready = counts[Category.PQC_READY]
+    relevant = risky + ready
+    return (
+        "A grade is a ratio of what the scanner found, not a safety "
+        f"certification - based on {relevant} relevant finding"
+        f"{'s' if relevant != 1 else ''} here ({risky} classical, {ready} PQC-ready)."
+    )
+
+
 @dataclass
 class EndpointScanResult:
     host: str
