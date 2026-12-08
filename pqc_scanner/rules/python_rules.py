@@ -249,6 +249,22 @@ RULES: list[Rule] = [
         note="An AWS KMS key created with an RSA or ECC key spec is still classical key material under the hood, and Shor's algorithm breaks it the same way regardless of the HSM protecting it.",
     ),
     Rule(
+        id="py-boto3-kms-sign-verify",
+        language="python",
+        pattern=r'SigningAlgorithm\s*=\s*["\'](?:RSASSA_(?:PSS|PKCS1_V1_5)_SHA_(?:256|384|512)|ECDSA_SHA_(?:256|384|512))["\']',
+        algorithm="RSA/ECDSA (AWS KMS Sign/Verify, boto3)",
+        category=Category.CLASSICAL_NOT_PQ_SAFE,
+        note="Calling KMS's Sign or Verify operation with an RSA or ECDSA signing algorithm is just as reliant on factoring or discrete logs being hard as creating the key was, so Shor's algorithm breaks it the same way even though no key is created here - this is also the far more common call site in application code, since a KMS key is usually provisioned once and signed against on every request afterward.",
+    ),
+    Rule(
+        id="py-boto3-kms-encrypt-decrypt-rsa",
+        language="python",
+        pattern=r'EncryptionAlgorithm\s*=\s*["\']RSAES_OAEP_SHA_(?:1|256)["\']',
+        algorithm="RSA-OAEP (AWS KMS Encrypt/Decrypt, boto3)",
+        category=Category.CLASSICAL_NOT_PQ_SAFE,
+        note="Calling KMS's Encrypt or Decrypt operation with an RSAES-OAEP algorithm relies on RSA under the hood, which Shor's algorithm breaks on a quantum computer regardless of the HSM protecting the key.",
+    ),
+    Rule(
         id="py-gcp-kms-asymmetric",
         language="python",
         pattern=r"CryptoKeyVersionAlgorithm\.(?:RSA_SIGN|RSA_DECRYPT|EC_SIGN)_\w+",
