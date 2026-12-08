@@ -9,6 +9,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Optional
 
+from ._regex_literal import required_literals
+
 
 class Category(str, Enum):
     CLASSICAL_NOT_PQ_SAFE = "classical_not_pq_safe"
@@ -63,6 +65,18 @@ class Rule:
         it writes directly into the instance's __dict__, bypassing frozen's
         overridden __setattr__."""
         return re.compile(self.pattern, re.MULTILINE)
+
+    @functools.cached_property
+    def literal_filter(self) -> Optional[frozenset[str]]:
+        """A cheap pre-check for scanner.py: when this is not None, at
+        least one of its strings is guaranteed to appear verbatim in any
+        text `compiled` can match, so a file whose text contains none of
+        them can skip straight past this rule without running the full
+        regex at all. None means no such guarantee could be derived -
+        scanner.py then falls back to always running the regex, exactly
+        as if this didn't exist. See _regex_literal.required_literals for
+        how (and how conservatively) that guarantee is derived."""
+        return required_literals(self.pattern)
 
 
 @dataclass
