@@ -376,6 +376,9 @@ def _endpoint_json_payload(result, target: Optional[str] = None) -> dict:
         "host": result.host,
         "score": result.score,
         "grade": result.grade,
+        "counts": {
+            category.value: result.counts[category] for category in ENDPOINT_CATEGORY_ORDER
+        },
         "findings": [
             {
                 "host": f.host,
@@ -414,6 +417,7 @@ def _json_payload(result, target: Optional[str] = None) -> dict:
         **_run_metadata(target),
         "score": result.score,
         "grade": result.grade,
+        "counts": {category.value: result.counts[category] for category in CATEGORY_ORDER},
         "findings": [
             {
                 "file": _display_path(f),
