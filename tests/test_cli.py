@@ -9,7 +9,7 @@ from click.testing import CliRunner
 
 from pqc_scanner import __version__
 from pqc_scanner.cli import _endpoint_json_payload, _json_payload, main
-from pqc_scanner.models import Category, EndpointFinding, EndpointScanResult
+from pqc_scanner.models import CATEGORY_ORDER, Category, EndpointFinding, EndpointScanResult
 from pqc_scanner.scanner import scan_path
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -93,6 +93,17 @@ def test_json_payload_target_defaults_to_none_for_backward_compatibility():
     assert payload["tool_version"] == __version__
 
 
+def test_json_payload_counts_matches_findings_breakdown():
+    result = scan_path(FIXTURES)
+    payload = _json_payload(result)
+
+    assert set(payload["counts"]) == {category.value for category in CATEGORY_ORDER}
+    assert sum(payload["counts"].values()) == len(payload["findings"])
+    for category in CATEGORY_ORDER:
+        expected = sum(1 for f in payload["findings"] if f["category"] == category.value)
+        assert payload["counts"][category.value] == expected
+
+
 def test_endpoint_json_payload_includes_run_metadata():
     result = EndpointScanResult(
         host="edge-01.example.com",
@@ -114,6 +125,8 @@ def test_endpoint_json_payload_includes_run_metadata():
     assert payload["target"] == "ssh://user@edge-01.example.com"
     assert payload["host"] == "edge-01.example.com"
     assert "generated_at" in payload
+    assert payload["counts"][Category.CLASSICAL_NOT_PQ_SAFE.value] == 1
+    assert payload["counts"][Category.PQC_READY.value] == 0
 
 
 def test_cli_writes_target_into_json_report(tmp_path):
