@@ -57,6 +57,37 @@ def test_fail_under_with_terminal_format_still_gates():
     assert result.exit_code != 0
 
 
+def test_bare_dirname_that_exists_locally_is_scanned_not_treated_as_ssh_target(
+    tmp_path, monkeypatch
+):
+    # "myproject" (no slash, no scheme) satisfies is_ssh_target's bare-host
+    # form - but when a local directory of that exact name exists, scanning
+    # it is the correct call, not refusing with the live-remote-host guard.
+    (tmp_path / "myproject").mkdir()
+    (tmp_path / "myproject" / "key.py").write_text("rsa.generate_private_key()\n")
+    monkeypatch.chdir(tmp_path)
+
+    runner = CliRunner()
+    result = runner.invoke(main, ["myproject"])
+
+    assert result.exit_code == 0
+    assert "looks like a live remote host" not in result.output
+
+
+def test_bare_name_with_no_matching_local_path_still_guarded_as_ssh_target(
+    tmp_path, monkeypatch
+):
+    # Same bare-host form, but nothing local exists with that name - must
+    # still hit the live-remote-host authorization guard as before.
+    monkeypatch.chdir(tmp_path)
+
+    runner = CliRunner()
+    result = runner.invoke(main, ["totally-nonexistent-host-name"])
+
+    assert result.exit_code != 0
+    assert "looks like a live remote host" in result.output
+
+
 def test_terminal_output_includes_the_same_disclaimer_as_html():
     runner = CliRunner()
     result = runner.invoke(main, [str(FIXTURES)])

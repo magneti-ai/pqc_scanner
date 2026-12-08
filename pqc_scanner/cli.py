@@ -127,7 +127,19 @@ def main(
     """Scan TARGET (a local path, GitHub URL, or ssh://user@host /
     winrm://user@host endpoint) for cryptography that will not survive a
     quantum computer."""
-    if is_ssh_target(target) or is_winrm_target(target):
+    # is_ssh_target also recognizes the bare `host` form (no `ssh://`
+    # prefix, no scheme at all) as a convenience, same as `ssh`/`scp`
+    # themselves accept a bare hostname - but that form is indistinguishable
+    # from an ordinary relative directory name with no slash in it (e.g.
+    # running pqc-scan from inside a checkout and naming a subdirectory).
+    # When that bare name is also a real path on disk, scanning what's
+    # actually there is the far more likely intent than probing a remote
+    # host that happens to share its name - an explicit `ssh://` prefix
+    # still always wins, since that can only mean "remote".
+    is_ambiguous_bare_target = (
+        is_ssh_target(target) and "://" not in target and Path(target).exists()
+    )
+    if (is_ssh_target(target) or is_winrm_target(target)) and not is_ambiguous_bare_target:
         if not authorized:
             raise click.UsageError(
                 f"Refusing to scan {target!r}: this looks like a live remote "
