@@ -17,7 +17,9 @@ import html as _html
 from pathlib import Path
 
 from pqc_scanner.models import (
+    CATEGORY_ORDER,
     Category,
+    ENDPOINT_CATEGORY_ORDER,
     EndpointFinding,
     EndpointScanResult,
     Finding,
@@ -25,16 +27,6 @@ from pqc_scanner.models import (
     grade_caveat,
     remediation_for,
 )
-
-# Category order: CLASSICAL_NOT_PQ_SAFE leads every grouping, because the
-# whole point of this report is to put those findings in front of the reader
-# first. Mirrors pqc_scanner/report/terminal.py.
-_CATEGORY_ORDER = [
-    Category.CLASSICAL_NOT_PQ_SAFE,
-    Category.PQC_READY,
-    Category.SYMMETRIC_OK,
-    Category.HASH_INFO,
-]
 
 _CATEGORY_LABEL = {
     Category.CLASSICAL_NOT_PQ_SAFE: "Classical, not PQ-safe",
@@ -446,7 +438,7 @@ def _hero_html(result: ScanResult) -> str:
 def _stat_row_html(result: ScanResult) -> str:
     counts = result.counts
     cells = []
-    for category in _CATEGORY_ORDER:
+    for category in CATEGORY_ORDER:
         css_class = _CATEGORY_CSS_CLASS[category]
         cells.append(
             f"""    <div class="stat">
@@ -484,12 +476,12 @@ def _findings_html(result: ScanResult) -> str:
     if not result.findings:
         return ""
 
-    by_category: dict[Category, list[Finding]] = {c: [] for c in _CATEGORY_ORDER}
+    by_category: dict[Category, list[Finding]] = {c: [] for c in CATEGORY_ORDER}
     for finding in result.findings:
         by_category.setdefault(finding.category, []).append(finding)
 
     sections = ['  <h2>Findings</h2>']
-    for category in _CATEGORY_ORDER:
+    for category in CATEGORY_ORDER:
         findings = sorted(by_category.get(category, []), key=lambda f: (str(f.file), f.line))
         if not findings:
             continue
@@ -584,13 +576,13 @@ def render(result: ScanResult, repo_name: str = "") -> str:
 # ---------------------------------------------------------------------------
 
 # Category.INFO is only ever produced by endpoint findings, so it's added
-# here rather than to _CATEGORY_ORDER/_CATEGORY_LABEL/_CATEGORY_CSS_CLASS
-# above. Mapped to the "muted" css class - the same low-key treatment
-# HASH_INFO already gets in the local report, and the same grey/dim
-# treatment terminal.py gives both HASH_INFO and INFO (_ENDPOINT_CATEGORY_
-# ROW_COLOR maps both to "grey58") - so INFO never reads with the
-# red/green urgency of a risk judgment.
-_ENDPOINT_CATEGORY_ORDER = _CATEGORY_ORDER + [Category.INFO]
+# here rather than to _CATEGORY_LABEL/_CATEGORY_CSS_CLASS above (the
+# display order itself, ENDPOINT_CATEGORY_ORDER, comes from models.py).
+# Mapped to the "muted" css class - the same low-key treatment HASH_INFO
+# already gets in the local report, and the same grey/dim treatment
+# terminal.py gives both HASH_INFO and INFO (_ENDPOINT_CATEGORY_ROW_COLOR
+# maps both to "grey58") - so INFO never reads with the red/green urgency
+# of a risk judgment.
 _ENDPOINT_CATEGORY_LABEL = {**_CATEGORY_LABEL, Category.INFO: "Info (metadata)"}
 _ENDPOINT_CATEGORY_CSS_CLASS = {**_CATEGORY_CSS_CLASS, Category.INFO: "muted"}
 
@@ -636,7 +628,7 @@ def _endpoint_hero_html(result: EndpointScanResult) -> str:
 def _endpoint_stat_row_html(result: EndpointScanResult) -> str:
     counts = result.counts
     cells = []
-    for category in _ENDPOINT_CATEGORY_ORDER:
+    for category in ENDPOINT_CATEGORY_ORDER:
         css_class = _ENDPOINT_CATEGORY_CSS_CLASS[category]
         cells.append(
             f"""    <div class="stat">
@@ -682,12 +674,12 @@ def _endpoint_findings_html(result: EndpointScanResult) -> str:
             "collected from this host.</p>\n"
         )
 
-    by_category: dict[Category, list[EndpointFinding]] = {c: [] for c in _ENDPOINT_CATEGORY_ORDER}
+    by_category: dict[Category, list[EndpointFinding]] = {c: [] for c in ENDPOINT_CATEGORY_ORDER}
     for finding in result.findings:
         by_category.setdefault(finding.category, []).append(finding)
 
     sections = ['  <h2>Findings</h2>']
-    for category in _ENDPOINT_CATEGORY_ORDER:
+    for category in ENDPOINT_CATEGORY_ORDER:
         findings = sorted(
             by_category.get(category, []),
             key=lambda f: (f.source, f.port if f.port is not None else -1),

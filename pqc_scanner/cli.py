@@ -24,7 +24,7 @@ from .endpoint_winrm import (
     parse_winrm_target,
 )
 from .github import cloned_repo, is_github_url
-from .models import Category, remediation_for
+from .models import CATEGORY_ORDER, ENDPOINT_CATEGORY_ORDER, remediation_for
 from .scanner import scan_path
 
 DEFAULT_OUT = {
@@ -32,20 +32,13 @@ DEFAULT_OUT = {
     "html": Path("pqc-report.html"),
 }
 
-# Same ordering used by report/terminal.py and report/html.py, duplicated
-# here (rather than imported from those private module-level constants) so
-# JSON output sorts findings the same deterministic way those two renderers
-# already do - important for the "JSON for scripting/CI" use case the
-# README markets, where byte-identical diffs across runs/machines matter.
-_CATEGORY_ORDER = [
-    Category.CLASSICAL_NOT_PQ_SAFE,
-    Category.PQC_READY,
-    Category.SYMMETRIC_OK,
-    Category.HASH_INFO,
-]
-_ENDPOINT_CATEGORY_ORDER = _CATEGORY_ORDER + [Category.INFO]
-_CATEGORY_RANK = {category: i for i, category in enumerate(_CATEGORY_ORDER)}
-_ENDPOINT_CATEGORY_RANK = {category: i for i, category in enumerate(_ENDPOINT_CATEGORY_ORDER)}
+# Ranks derived from models.py's single shared ordering, so JSON output
+# sorts findings the same deterministic way report/terminal.py and
+# report/html.py do - important for the "JSON for scripting/CI" use case
+# the README markets, where byte-identical diffs across runs/machines
+# matter.
+_CATEGORY_RANK = {category: i for i, category in enumerate(CATEGORY_ORDER)}
+_ENDPOINT_CATEGORY_RANK = {category: i for i, category in enumerate(ENDPOINT_CATEGORY_ORDER)}
 
 
 @click.command()
@@ -364,7 +357,7 @@ def _run_metadata(target: Optional[str]) -> dict:
 def _endpoint_json_payload(result, target: Optional[str] = None) -> dict:
     findings = sorted(
         result.findings,
-        key=lambda f: (_ENDPOINT_CATEGORY_RANK.get(f.category, len(_ENDPOINT_CATEGORY_ORDER)), f.source),
+        key=lambda f: (_ENDPOINT_CATEGORY_RANK.get(f.category, len(ENDPOINT_CATEGORY_ORDER)), f.source),
     )
     return {
         **_run_metadata(target),
@@ -403,7 +396,7 @@ def _json_payload(result, target: Optional[str] = None) -> dict:
 
     findings = sorted(
         result.findings,
-        key=lambda f: (_CATEGORY_RANK.get(f.category, len(_CATEGORY_ORDER)), _display_path(f), f.line),
+        key=lambda f: (_CATEGORY_RANK.get(f.category, len(CATEGORY_ORDER)), _display_path(f), f.line),
     )
     return {
         **_run_metadata(target),

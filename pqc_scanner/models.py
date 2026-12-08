@@ -2,6 +2,8 @@
 renderer import from here and nowhere else for these types."""
 from __future__ import annotations
 
+import functools
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -16,6 +18,28 @@ class Category(str, Enum):
     INFO = "info"  # pure metadata, not a quantum-risk judgment (e.g. a version string)
 
 
+# Category display order: CLASSICAL_NOT_PQ_SAFE leads, because the whole
+# point of this tool's output is to put those findings in front of the
+# reader first. Single source of truth for cli.py, report/terminal.py, and
+# report/html.py, which each used to define their own identical copy of
+# this list - nothing but a comment in each kept the three in sync, so
+# adding/reordering a category only had to be missed in one of them to
+# make the CLI's JSON sort order silently disagree with what the terminal/
+# HTML reports show.
+CATEGORY_ORDER: tuple[Category, ...] = (
+    Category.CLASSICAL_NOT_PQ_SAFE,
+    Category.PQC_READY,
+    Category.SYMMETRIC_OK,
+    Category.HASH_INFO,
+)
+
+# Category.INFO (pure metadata, e.g. an OpenSSL version string) is only
+# ever produced by EndpointFinding, never by the local-scan Finding/Rule
+# pipeline - so it's appended here rather than folded into CATEGORY_ORDER
+# itself, same split the three call sites above already made independently.
+ENDPOINT_CATEGORY_ORDER: tuple[Category, ...] = CATEGORY_ORDER + (Category.INFO,)
+
+
 @dataclass(frozen=True)
 class Rule:
     id: str
@@ -24,6 +48,21 @@ class Rule:
     algorithm: str
     category: Category
     note: str
+
+    @functools.cached_property
+    def compiled(self) -> re.Pattern:
+        """`pattern` compiled once, on first use, and reused for every file
+        scanner.py matches it against afterwards - across a large/
+        multi-language scan, calling re.finditer(rule.pattern, ...)
+        directly instead relies on the stdlib re module's own internal
+        compiled-pattern cache (bounded size) to avoid recompiling the same
+        pattern repeatedly, which stops holding once enough distinct
+        patterns are in rotation at once - this project registers 1000+
+        Rules across 9 language files, comfortably past that bound. A
+        cached_property works here despite Rule being a frozen dataclass:
+        it writes directly into the instance's __dict__, bypassing frozen's
+        overridden __setattr__."""
+        return re.compile(self.pattern, re.MULTILINE)
 
 
 @dataclass
