@@ -18,6 +18,7 @@ import tempfile
 from pathlib import Path
 from typing import Optional
 
+from ._fetch_limits import MAX_FETCH_SIZE_BYTES, fetch_size_bytes
 from .models import Category, EndpointFinding, EndpointScanResult
 
 SSH_URL_PREFIX = "ssh://"
@@ -208,6 +209,14 @@ def mirror_source(
                     except ValueError:
                         entry.unlink()
 
+        size = fetch_size_bytes(tmp_root)
+        if size > MAX_FETCH_SIZE_BYTES:
+            raise EndpointConnectionError(
+                f"Refusing to scan {remote_path!r} mirrored from "
+                f"{destination}:{port}: tree is {size / (1024 * 1024):.0f}MB, "
+                f"over the {MAX_FETCH_SIZE_BYTES // (1024 * 1024)}MB cap on an "
+                "untrusted fetch"
+            )
         yield Path(tmpdir)
 
 
