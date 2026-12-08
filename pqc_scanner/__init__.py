@@ -10,6 +10,7 @@ from .rules import (  # noqa: F401
     js_rules,
     go_rules,
     java_rules,
+    kotlin_rules,
     rust_rules,
     c_rules,
     csharp_rules,

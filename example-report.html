@@ -316,26 +316,26 @@ h2 {
   <p class="eyebrow">tests/fixtures</p>
 
   <div class="hero">
-    <div class="hero-score warn">52.6</div>
+    <div class="hero-score warn">50.0</div>
     <div class="hero-grade warn">GRADE C</div>
   </div>
   <p class="verdict">This repo is roughly split down the middle: about half the cryptography here will survive a quantum computer, and half won&#x27;t. That&#x27;s not a passing grade, it&#x27;s a coin flip.</p>
 
   <div class="stat-row">
     <div class="stat">
-      <div class="stat-value risk">9</div>
+      <div class="stat-value risk">11</div>
       <div class="stat-label">Classical, not PQ-safe</div>
     </div>
     <div class="stat">
-      <div class="stat-value good">10</div>
+      <div class="stat-value good">11</div>
       <div class="stat-label">PQC-ready</div>
     </div>
     <div class="stat">
-      <div class="stat-value neutral">11</div>
+      <div class="stat-value neutral">12</div>
       <div class="stat-label">Symmetric, OK</div>
     </div>
     <div class="stat">
-      <div class="stat-value muted">12</div>
+      <div class="stat-value muted">13</div>
       <div class="stat-label">Hash, informational</div>
     </div>
   </div>
@@ -344,7 +344,7 @@ h2 {
   <div class="findings-group">
     <div class="group-header">
       <span class="group-title">Classical, not PQ-safe</span> <span class="chip risk">at risk</span>
-      <span class="group-count">9 findings</span>
+      <span class="group-count">11 findings</span>
     </div>
     <div class="finding-row risk">
       <div class="f-file">c/mixed_crypto.c<span class="line">:9</span></div>
@@ -383,6 +383,18 @@ h2 {
       <div class="f-note">RSA key generation here relies on the difficulty of factoring large numbers, a problem a sufficiently capable quantum computer running Shor&#x27;s algorithm solves efficiently, so this key would no longer protect anything once that capability exists.<span class="f-remediation">→ Migrate: Replace with ML-DSA for signing or ML-KEM for key exchange, depending on how this key is used.</span><span class="f-snippet">return crypto.generateKeyPairSync(&quot;rsa&quot;, {</span></div>
     </div>
     <div class="finding-row risk">
+      <div class="f-file">kotlin/MixedCrypto.kt<span class="line">:9</span></div>
+      <div class="f-lang">kotlin</div>
+      <div class="f-algo">RSA</div>
+      <div class="f-note">RSA key generation depends on factoring being hard, but a quantum computer running Shor&#x27;s algorithm factors RSA keys efficiently, so any RSA keys generated here become breakable once that hardware exists.<span class="f-remediation">→ Migrate: Replace with ML-DSA for signing or ML-KEM for key exchange, depending on how this key is used.</span><span class="f-snippet">val kpg = KeyPairGenerator.getInstance(&quot;RSA&quot;)</span></div>
+    </div>
+    <div class="finding-row risk">
+      <div class="f-file">kotlin/MixedCrypto.kt<span class="line">:23</span></div>
+      <div class="f-lang">kotlin</div>
+      <div class="f-algo">RSA/EC/DSA/Ed25519/X25519 (Bouncy Castle lightweight API)</div>
+      <div class="f-note">Bouncy Castle&#x27;s lightweight (non-JCA) generators produce the same classical key types as their JCA equivalents, and Shor&#x27;s algorithm breaks them just the same regardless of which API created them.<span class="f-remediation">→ Migrate: Replace with ML-KEM (Kyber) for key establishment.</span><span class="f-snippet">return ECKeyPairGenerator()</span></div>
+    </div>
+    <div class="finding-row risk">
       <div class="f-file">python/mixed_crypto.py<span class="line">:15</span></div>
       <div class="f-lang">python</div>
       <div class="f-algo">RSA (cryptography)</div>
@@ -405,7 +417,7 @@ h2 {
   <div class="findings-group">
     <div class="group-header">
       <span class="group-title">PQC-ready</span>
-      <span class="group-count">10 findings</span>
+      <span class="group-count">11 findings</span>
     </div>
     <div class="finding-row good">
       <div class="f-file">c/mixed_crypto.c<span class="line">:31</span></div>
@@ -444,6 +456,12 @@ h2 {
       <div class="f-note">This code uses the crystals-kyber package, an implementation of the post-quantum Kyber key encapsulation mechanism, so it is already using cryptography expected to resist attacks from a quantum computer.<span class="f-snippet">const kyber = require(&quot;crystals-kyber&quot;);</span></div>
     </div>
     <div class="finding-row good">
+      <div class="f-file">kotlin/MixedCrypto.kt<span class="line">:16</span></div>
+      <div class="f-lang">kotlin</div>
+      <div class="f-algo">Kyber/Dilithium/Falcon/SPHINCS+ (BCPQC)</div>
+      <div class="f-note">Requesting Kyber, Dilithium, Falcon, or SPHINCS+ from the BCPQC provider generates a post-quantum keypair whose security does not rely on problems that Shor&#x27;s algorithm can solve, making this a future-proof choice.<span class="f-snippet">val kpg = KeyPairGenerator.getInstance(&quot;Dilithium&quot;, &quot;BCPQC&quot;)</span></div>
+    </div>
+    <div class="finding-row good">
       <div class="f-file">python/mixed_crypto.py<span class="line">:8</span></div>
       <div class="f-lang">python</div>
       <div class="f-algo">liboqs-python usage</div>
@@ -472,7 +490,7 @@ h2 {
   <div class="findings-group">
     <div class="group-header">
       <span class="group-title">Symmetric, OK</span>
-      <span class="group-count">11 findings</span>
+      <span class="group-count">12 findings</span>
     </div>
     <div class="finding-row neutral">
       <div class="f-file">c/mixed_crypto.c<span class="line">:22</span></div>
@@ -511,6 +529,12 @@ h2 {
       <div class="f-note">AES is a symmetric cipher, and while quantum computers weaken symmetric keys somewhat (via Grover&#x27;s algorithm), using a reasonably sized key still keeps AES practically secure, so no urgent change is needed here.<span class="f-snippet">const cipher = crypto.createCipheriv(&quot;aes-256-gcm&quot;, key, iv);</span></div>
     </div>
     <div class="finding-row neutral">
+      <div class="f-file">kotlin/MixedCrypto.kt<span class="line">:28</span></div>
+      <div class="f-lang">kotlin</div>
+      <div class="f-algo">AES</div>
+      <div class="f-note">AES is symmetric encryption, and symmetric ciphers only lose roughly half their key strength to quantum attacks via Grover&#x27;s algorithm, so AES-256 usage here remains solidly secure post-quantum.<span class="f-snippet">return Cipher.getInstance(&quot;AES/GCM/NoPadding&quot;)</span></div>
+    </div>
+    <div class="finding-row neutral">
       <div class="f-file">python/mixed_crypto.py<span class="line">:24</span></div>
       <div class="f-lang">python</div>
       <div class="f-algo">AES</div>
@@ -545,7 +569,7 @@ h2 {
   <div class="findings-group">
     <div class="group-header">
       <span class="group-title">Hash, informational</span>
-      <span class="group-count">12 findings</span>
+      <span class="group-count">13 findings</span>
     </div>
     <div class="finding-row muted">
       <div class="f-file">c/mixed_crypto.c<span class="line">:40</span></div>
@@ -582,6 +606,12 @@ h2 {
       <div class="f-lang">js</div>
       <div class="f-algo">SHA-256</div>
       <div class="f-note">SHA-256 is a hash function, not a key-exchange or signature scheme, and Shor&#x27;s algorithm does not apply to it, so it stays informational here rather than a quantum risk.<span class="f-snippet">return crypto.createHash(&quot;sha256&quot;).update(data).digest(&quot;hex&quot;);</span></div>
+    </div>
+    <div class="finding-row muted">
+      <div class="f-file">kotlin/MixedCrypto.kt<span class="line">:33</span></div>
+      <div class="f-lang">kotlin</div>
+      <div class="f-algo">SHA-256/SHA3-256/SHA-512</div>
+      <div class="f-note">Hash functions such as SHA-256 and SHA-512 only face a modest quantum speedup from Grover&#x27;s algorithm rather than a full break, so this is flagged for awareness rather than as an urgent quantum risk.<span class="f-snippet">val digest = MessageDigest.getInstance(&quot;SHA-256&quot;)</span></div>
     </div>
     <div class="finding-row muted">
       <div class="f-file">python/mixed_crypto.py<span class="line">:38</span></div>
