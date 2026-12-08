@@ -135,6 +135,11 @@ _LANGUAGE_MIN_WIDTH = 8
 _ALGORITHM_MIN_WIDTH = 9
 _ALGORITHM_MAX_WIDTH = 14
 _CATEGORY_MIN_WIDTH = 9
+# Wrapped (not truncated - see the Note column's overflow="fold" below), so
+# this is a column-width budget, not a hard character cap. A single-line
+# ellipsis here used to cut off the "-> Migrate: ..." line PR #18 added -
+# the one piece of information that most needs to survive intact - along
+# with the base note on anything longer than ~60 chars.
 _NOTE_MAX_WIDTH = 60
 
 _ENDPOINT_SOURCE_MAX_WIDTH = 20
@@ -285,8 +290,7 @@ def _findings_table(result: ScanResult):
     table.add_column(
         "Note",
         max_width=_NOTE_MAX_WIDTH,
-        overflow="ellipsis",
-        no_wrap=True,
+        overflow="fold",
     )
 
     rank = {category: i for i, category in enumerate(CATEGORY_ORDER)}
@@ -430,8 +434,7 @@ def _endpoint_findings_table(result: EndpointScanResult):
     table.add_column(
         "Note",
         max_width=_NOTE_MAX_WIDTH,
-        overflow="ellipsis",
-        no_wrap=True,
+        overflow="fold",
     )
 
     rank = {category: i for i, category in enumerate(ENDPOINT_CATEGORY_ORDER)}
