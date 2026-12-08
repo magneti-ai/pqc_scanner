@@ -4,7 +4,6 @@ results into a ScanResult."""
 from __future__ import annotations
 
 import os
-import re
 from pathlib import Path
 
 from .models import Finding, ScanResult
@@ -151,7 +150,7 @@ def scan_path(root: Path) -> ScanResult:
         lines = text.split("\n")
         for rule in rules:
             matches_for_rule = 0
-            for match in re.finditer(rule.pattern, text, re.MULTILINE):
+            for match in rule.compiled.finditer(text):
                 matches_for_rule += 1
                 if matches_for_rule > MAX_FINDINGS_PER_RULE_PER_FILE:
                     truncated_findings += 1
