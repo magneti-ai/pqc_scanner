@@ -172,8 +172,8 @@ tests/
 
 ## Known limits
 
-- Regex, not AST. It'll catch the right API calls but won't survive unusual formatting, and it has no idea what the code does with a key once it's generated.
-- Always exits 0 - no CI-gating flag yet. Wire one up yourself if you want a bad grade to fail a build.
+- Regex, not AST. It matches patterns against raw file text, with no idea whether a hit sits inside a comment, a string literal, or a test fixture demonstrating what *not* to do - any of those score identically to the same call in production code. It'll also catch the right API calls but won't survive unusual formatting (an aliased import, a wrapped/re-exported call), and it has no idea what the code does with a key once it's generated.
+- Exits 0 by default. Pass `--fail-under <score>` if you want a bad grade to fail a CI build - see "Use" above.
 - If a library isn't in the rule files, usage of it just doesn't show up. That's a coverage gap, not a verdict that the code is safe - cosmos-sdk's ML-DSA keys and the two JS dependency-name misses above are current real examples.
 - WinRM endpoint scanning hasn't been tested against a real Windows host yet - only against mocked `pywinrm` calls. The classification logic and target parsing are unit-tested; the actual wire protocol isn't proven.
 - `--remote-path` (mirror-and-scan over SSH) only works for ssh:// targets so far, not winrm:// ones.
