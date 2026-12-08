@@ -17,23 +17,16 @@ import html as _html
 from pathlib import Path
 
 from pqc_scanner.models import (
+    CATEGORY_ORDER,
     Category,
+    ENDPOINT_CATEGORY_ORDER,
     EndpointFinding,
     EndpointScanResult,
     Finding,
     ScanResult,
+    grade_caveat,
     remediation_for,
 )
-
-# Category order: CLASSICAL_NOT_PQ_SAFE leads every grouping, because the
-# whole point of this report is to put those findings in front of the reader
-# first. Mirrors pqc_scanner/report/terminal.py.
-_CATEGORY_ORDER = [
-    Category.CLASSICAL_NOT_PQ_SAFE,
-    Category.PQC_READY,
-    Category.SYMMETRIC_OK,
-    Category.HASH_INFO,
-]
 
 _CATEGORY_LABEL = {
     Category.CLASSICAL_NOT_PQ_SAFE: "Classical, not PQ-safe",
@@ -171,6 +164,24 @@ body {
   margin: 0 auto 44px;
   text-align: center;
   text-wrap: balance;
+}
+
+/* Sits directly under the verdict (negative margin pulls it up into the
+   verdict's own bottom margin) rather than only at the very bottom of the
+   report as a footnote - this is the one sentence this tool makes about
+   what its own grade does and doesn't mean, and a report that gets
+   forwarded on its own (to a manager, an auditor, a customer) should
+   carry it next to the grade, not bury it under everything else. Absent
+   entirely for an N/A score (nothing to caveat), in which case .verdict's
+   own margin stands unchanged. */
+.grade-caveat {
+  font-size: 13px;
+  color: var(--fg-muted);
+  line-height: 1.5;
+  max-width: 520px;
+  margin: -32px auto 44px;
+  text-align: center;
+  opacity: 0.85;
 }
 
 .stat-row {
@@ -413,19 +424,21 @@ def _hero_html(result: ScanResult) -> str:
     score = result.score
     css_class = _grade_class(grade)
     score_text = "N/A" if score is None else f"{score:.1f}"
+    caveat = grade_caveat(result)
+    caveat_html = f'\n  <p class="grade-caveat">{_esc(caveat)}</p>' if caveat else ""
     return f"""
   <div class="hero">
     <div class="hero-score {css_class}">{_esc(score_text)}</div>
     <div class="hero-grade {css_class}">GRADE {_esc(grade)}</div>
   </div>
-  <p class="verdict">{_esc(_GRADE_VERDICT.get(grade, _GRADE_VERDICT["N/A"]))}</p>
+  <p class="verdict">{_esc(_GRADE_VERDICT.get(grade, _GRADE_VERDICT["N/A"]))}</p>{caveat_html}
 """
 
 
 def _stat_row_html(result: ScanResult) -> str:
     counts = result.counts
     cells = []
-    for category in _CATEGORY_ORDER:
+    for category in CATEGORY_ORDER:
         css_class = _CATEGORY_CSS_CLASS[category]
         cells.append(
             f"""    <div class="stat">
@@ -463,12 +476,12 @@ def _findings_html(result: ScanResult) -> str:
     if not result.findings:
         return ""
 
-    by_category: dict[Category, list[Finding]] = {c: [] for c in _CATEGORY_ORDER}
+    by_category: dict[Category, list[Finding]] = {c: [] for c in CATEGORY_ORDER}
     for finding in result.findings:
         by_category.setdefault(finding.category, []).append(finding)
 
     sections = ['  <h2>Findings</h2>']
-    for category in _CATEGORY_ORDER:
+    for category in CATEGORY_ORDER:
         findings = sorted(by_category.get(category, []), key=lambda f: (str(f.file), f.line))
         if not findings:
             continue
@@ -563,13 +576,13 @@ def render(result: ScanResult, repo_name: str = "") -> str:
 # ---------------------------------------------------------------------------
 
 # Category.INFO is only ever produced by endpoint findings, so it's added
-# here rather than to _CATEGORY_ORDER/_CATEGORY_LABEL/_CATEGORY_CSS_CLASS
-# above. Mapped to the "muted" css class - the same low-key treatment
-# HASH_INFO already gets in the local report, and the same grey/dim
-# treatment terminal.py gives both HASH_INFO and INFO (_ENDPOINT_CATEGORY_
-# ROW_COLOR maps both to "grey58") - so INFO never reads with the
-# red/green urgency of a risk judgment.
-_ENDPOINT_CATEGORY_ORDER = _CATEGORY_ORDER + [Category.INFO]
+# here rather than to _CATEGORY_LABEL/_CATEGORY_CSS_CLASS above (the
+# display order itself, ENDPOINT_CATEGORY_ORDER, comes from models.py).
+# Mapped to the "muted" css class - the same low-key treatment HASH_INFO
+# already gets in the local report, and the same grey/dim treatment
+# terminal.py gives both HASH_INFO and INFO (_ENDPOINT_CATEGORY_ROW_COLOR
+# maps both to "grey58") - so INFO never reads with the red/green urgency
+# of a risk judgment.
 _ENDPOINT_CATEGORY_LABEL = {**_CATEGORY_LABEL, Category.INFO: "Info (metadata)"}
 _ENDPOINT_CATEGORY_CSS_CLASS = {**_CATEGORY_CSS_CLASS, Category.INFO: "muted"}
 
@@ -601,19 +614,21 @@ def _endpoint_hero_html(result: EndpointScanResult) -> str:
     score = result.score
     css_class = _grade_class(grade)
     score_text = "N/A" if score is None else f"{score:.1f}"
+    caveat = grade_caveat(result)
+    caveat_html = f'\n  <p class="grade-caveat">{_esc(caveat)}</p>' if caveat else ""
     return f"""
   <div class="hero">
     <div class="hero-score {css_class}">{_esc(score_text)}</div>
     <div class="hero-grade {css_class}">GRADE {_esc(grade)}</div>
   </div>
-  <p class="verdict">{_esc(_ENDPOINT_GRADE_VERDICT.get(grade, _ENDPOINT_GRADE_VERDICT["N/A"]))}</p>
+  <p class="verdict">{_esc(_ENDPOINT_GRADE_VERDICT.get(grade, _ENDPOINT_GRADE_VERDICT["N/A"]))}</p>{caveat_html}
 """
 
 
 def _endpoint_stat_row_html(result: EndpointScanResult) -> str:
     counts = result.counts
     cells = []
-    for category in _ENDPOINT_CATEGORY_ORDER:
+    for category in ENDPOINT_CATEGORY_ORDER:
         css_class = _ENDPOINT_CATEGORY_CSS_CLASS[category]
         cells.append(
             f"""    <div class="stat">
@@ -659,12 +674,12 @@ def _endpoint_findings_html(result: EndpointScanResult) -> str:
             "collected from this host.</p>\n"
         )
 
-    by_category: dict[Category, list[EndpointFinding]] = {c: [] for c in _ENDPOINT_CATEGORY_ORDER}
+    by_category: dict[Category, list[EndpointFinding]] = {c: [] for c in ENDPOINT_CATEGORY_ORDER}
     for finding in result.findings:
         by_category.setdefault(finding.category, []).append(finding)
 
     sections = ['  <h2>Findings</h2>']
-    for category in _ENDPOINT_CATEGORY_ORDER:
+    for category in ENDPOINT_CATEGORY_ORDER:
         findings = sorted(
             by_category.get(category, []),
             key=lambda f: (f.source, f.port if f.port is not None else -1),
