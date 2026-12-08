@@ -2,6 +2,8 @@
 renderer import from here and nowhere else for these types."""
 from __future__ import annotations
 
+import functools
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -24,6 +26,21 @@ class Rule:
     algorithm: str
     category: Category
     note: str
+
+    @functools.cached_property
+    def compiled(self) -> re.Pattern:
+        """`pattern` compiled once, on first use, and reused for every file
+        scanner.py matches it against afterwards - across a large/
+        multi-language scan, calling re.finditer(rule.pattern, ...)
+        directly instead relies on the stdlib re module's own internal
+        compiled-pattern cache (bounded size) to avoid recompiling the same
+        pattern repeatedly, which stops holding once enough distinct
+        patterns are in rotation at once - this project registers 1000+
+        Rules across 9 language files, comfortably past that bound. A
+        cached_property works here despite Rule being a frozen dataclass:
+        it writes directly into the instance's __dict__, bypassing frozen's
+        overridden __setattr__."""
+        return re.compile(self.pattern, re.MULTILINE)
 
 
 @dataclass
