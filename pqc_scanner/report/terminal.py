@@ -2,6 +2,7 @@
 package besides pqc_scanner.models, per the package contract in __init__.py."""
 from __future__ import annotations
 
+import re
 from typing import Optional
 
 from rich.console import Console
@@ -70,6 +71,39 @@ _ENDPOINT_DISCLAIMER = (
 # yellow/grey58 are all spoken for by category/error styling) so a
 # migration recommendation never reads as another risk/category judgment.
 _REMEDIATION_STYLE = "bold magenta"
+
+# A scanned file's path, and a live-probed host's raw command output/error
+# text (e.g. `openssl version`'s stdout, or ssh/scp stderr - see
+# collect_openssl_version and EndpointConnectionError in endpoint.py), are
+# both attacker-influenced: the former comes from whatever repo is being
+# scanned, the latter from a host this tool explicitly documents may be
+# misconfigured or compromised. Two independent risks follow, and neither
+# is covered by the HTML renderer's html.escape()-based hardening:
+#   1. rich parses `[...]` bracket syntax as markup on a plain `str` cell -
+#      a crafted filename like `x[link=file:///etc/passwd]CLICK[/link].py`
+#      renders as a real, clickable OSC-8 terminal hyperlink. Wrapping the
+#      value in a literal rich.Text (rather than a bare str) avoids this -
+#      Text never interprets markup, confirmed empirically.
+#   2. rich does not strip raw ANSI/OSC escape bytes from any string
+#      content, Text or not - a value containing a literal ESC byte can
+#      still rewrite the terminal title or otherwise abuse escape
+#      sequences even once markup parsing is ruled out. The control-char
+#      strip below is the second, independent layer that closes that gap;
+#      \n and \t are kept since callers that need them (multi-line error
+#      text) add them deliberately.
+_UNSAFE_CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
+def _strip_unsafe_control_chars(value) -> str:
+    return _UNSAFE_CONTROL_CHARS_RE.sub("", str(value))
+
+
+def _safe_text(value) -> Text:
+    """Render attacker-influenced text (see module comment above) as a
+    literal rich Text, with escape/control bytes stripped - the only safe
+    way for such a value to reach a table cell or panel body in this
+    module."""
+    return Text(_strip_unsafe_control_chars(value))
 
 
 def _note_text(finding) -> Text | str:
@@ -211,7 +245,7 @@ def _findings_table(result: ScanResult):
         except ValueError:
             display_path = finding.file
         table.add_row(
-            str(display_path),
+            _safe_text(display_path),
             str(finding.line),
             finding.language,
             finding.algorithm,
@@ -291,7 +325,7 @@ def _endpoint_errors_panel(result: EndpointScanResult) -> Panel:
     for i, err in enumerate(result.errors):
         if i:
             body.append("\n")
-        body.append(f"- {err}")
+        body.append(f"- {_strip_unsafe_control_chars(err)}")
 
     return Panel(
         body,
@@ -336,9 +370,9 @@ def _endpoint_findings_table(result: EndpointScanResult):
     for finding in rows:
         row_color = _ENDPOINT_CATEGORY_ROW_COLOR.get(finding.category, "white")
         table.add_row(
-            finding.source,
+            _safe_text(finding.source),
             str(finding.port) if finding.port is not None else "-",
-            finding.algorithm,
+            _safe_text(finding.algorithm),
             Text(
                 _ENDPOINT_CATEGORY_SHORT.get(finding.category, finding.category.value),
                 style=row_color,
