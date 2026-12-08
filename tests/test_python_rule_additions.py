@@ -54,6 +54,24 @@ SNIPPETS = {
         "client = boto3.client('kms')\n"
         "response = client.create_key(KeySpec='RSA_2048', KeyUsage='SIGN_VERIFY')\n"
     ),
+    "py-boto3-kms-sign-verify": (
+        "import boto3\n"
+        "client = boto3.client('kms')\n"
+        "response = client.sign(\n"
+        "    KeyId=key_id,\n"
+        "    Message=message,\n"
+        "    SigningAlgorithm='RSASSA_PKCS1_V1_5_SHA_256',\n"
+        ")\n"
+    ),
+    "py-boto3-kms-encrypt-decrypt-rsa": (
+        "import boto3\n"
+        "client = boto3.client('kms')\n"
+        "response = client.encrypt(\n"
+        "    KeyId=key_id,\n"
+        "    Plaintext=data,\n"
+        "    EncryptionAlgorithm='RSAES_OAEP_SHA_256',\n"
+        ")\n"
+    ),
     "py-gcp-kms-asymmetric": (
         "from google.cloud import kms_v1\n"
         "algorithm = kms_v1.CryptoKeyVersion.CryptoKeyVersionAlgorithm.RSA_SIGN_PKCS1_2048_SHA256\n"
