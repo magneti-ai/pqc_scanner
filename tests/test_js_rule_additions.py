@@ -75,6 +75,20 @@ const keyPair = sodium.crypto_sign_keypair();
 """,
     ),
     (
+        "js-jose-generatekeypair-rsa-ec",
+        """
+import { generateKeyPair } from 'jose';
+const { publicKey, privateKey } = await generateKeyPair('RS256');
+""",
+    ),
+    (
+        "js-jose-generatekeypair-eddsa",
+        """
+import { generateKeyPair } from 'jose';
+const { publicKey, privateKey } = await generateKeyPair('EdDSA');
+""",
+    ),
+    (
         "js-noble-curves-classical-import",
         """
 import { secp256k1 } from '@noble/curves/secp256k1';
