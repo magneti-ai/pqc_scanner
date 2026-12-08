@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from ._fetch_limits import MAX_FETCH_SIZE_BYTES, fetch_size_bytes
+
 GITHUB_URL_PREFIXES = (
     "https://github.com/",
     "http://github.com/",
@@ -40,4 +42,12 @@ def cloned_repo(url: str, *, timeout: int = 300):
         except subprocess.CalledProcessError as exc:
             stderr = exc.stderr.decode(errors="ignore") if exc.stderr else ""
             raise RuntimeError(f"Failed to clone {url!r}: {stderr.strip()}") from exc
+
+        size = fetch_size_bytes(Path(tmpdir))
+        if size > MAX_FETCH_SIZE_BYTES:
+            raise RuntimeError(
+                f"Refusing to scan {url!r}: cloned tree is "
+                f"{size / (1024 * 1024):.0f}MB, over the "
+                f"{MAX_FETCH_SIZE_BYTES // (1024 * 1024)}MB cap on an untrusted fetch"
+            )
         yield Path(tmpdir)
