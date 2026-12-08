@@ -53,6 +53,22 @@ RULES: list[Rule] = [
         note="X25519 is a modern, widely trusted key-exchange curve against classical attacks, but like all elliptic-curve schemes it is solvable by Shor's algorithm on a quantum computer, so the shared secret it derives would not stay safe.",
     ),
     Rule(
+        id="js-jose-generatekeypair-rsa-ec",
+        language="js",
+        pattern=r"\bgenerateKeyPair\s*\(\s*['\"](?:RS(?:256|384|512)|PS(?:256|384|512)|ES(?:256K?|384|512))['\"]",
+        algorithm="RSA/RSA-PSS/ECDSA (jose generateKeyPair)",
+        category=Category.CLASSICAL_NOT_PQ_SAFE,
+        note="jose's generateKeyPair(alg) with an RS*/PS*/ES* JOSE algorithm name generates classical RSA or ECDSA key material - neither survives Shor's algorithm on a quantum computer, regardless of how well-regarded jose itself is as a JOSE/JWT library.",
+    ),
+    Rule(
+        id="js-jose-generatekeypair-eddsa",
+        language="js",
+        pattern=r"\bgenerateKeyPair\s*\(\s*['\"]EdDSA['\"]",
+        algorithm="EdDSA (jose generateKeyPair)",
+        category=Category.CLASSICAL_NOT_PQ_SAFE,
+        note="jose's generateKeyPair('EdDSA') generates an Ed25519/Ed448 keypair, and while EdDSA is excellent, modern classical cryptography, it is still an elliptic-curve scheme underneath, so Shor's algorithm on a quantum computer breaks it exactly like older EC schemes.",
+    ),
+    Rule(
         id="js-elliptic-package",
         language="js",
         pattern=r"require\s*\(\s*['\"]elliptic['\"]\s*\)|from\s+['\"]elliptic['\"]",
