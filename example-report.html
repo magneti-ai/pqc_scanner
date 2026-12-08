@@ -106,6 +106,24 @@ body {
   text-wrap: balance;
 }
 
+/* Sits directly under the verdict (negative margin pulls it up into the
+   verdict's own bottom margin) rather than only at the very bottom of the
+   report as a footnote - this is the one sentence this tool makes about
+   what its own grade does and doesn't mean, and a report that gets
+   forwarded on its own (to a manager, an auditor, a customer) should
+   carry it next to the grade, not bury it under everything else. Absent
+   entirely for an N/A score (nothing to caveat), in which case .verdict's
+   own margin stands unchanged. */
+.grade-caveat {
+  font-size: 13px;
+  color: var(--fg-muted);
+  line-height: 1.5;
+  max-width: 520px;
+  margin: -32px auto 44px;
+  text-align: center;
+  opacity: 0.85;
+}
+
 .stat-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -320,6 +338,7 @@ h2 {
     <div class="hero-grade warn">GRADE C</div>
   </div>
   <p class="verdict">This repo is roughly split down the middle: about half the cryptography here will survive a quantum computer, and half won&#x27;t. That&#x27;s not a passing grade, it&#x27;s a coin flip.</p>
+  <p class="grade-caveat">A grade is a ratio of what the scanner found, not a safety certification - based on 19 relevant findings here (9 classical, 10 PQC-ready).</p>
 
   <div class="stat-row">
     <div class="stat">

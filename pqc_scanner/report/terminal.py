@@ -16,6 +16,7 @@ from pqc_scanner.models import (
     ENDPOINT_CATEGORY_ORDER,
     EndpointScanResult,
     ScanResult,
+    grade_caveat,
     remediation_for,
 )
 
@@ -237,6 +238,10 @@ def _summary_panel(result: ScanResult) -> Panel:
     body.append_text(headline)
     body.append("\n\n")
     body.append_text(counts_line)
+    caveat = grade_caveat(result)
+    if caveat is not None:
+        body.append("\n\n")
+        body.append(caveat, style="dim italic")
 
     return Panel(
         body,
@@ -362,6 +367,10 @@ def _endpoint_summary_panel(result: EndpointScanResult) -> Panel:
     body.append_text(headline)
     body.append("\n\n")
     body.append_text(counts_line)
+    caveat = grade_caveat(result)
+    if caveat is not None:
+        body.append("\n\n")
+        body.append(caveat, style="dim italic")
 
     return Panel(
         body,
